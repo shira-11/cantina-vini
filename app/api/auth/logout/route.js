@@ -41,11 +41,13 @@ async function handleLogout(request) {
   const redirectUrl = new URL(reasonParam === 'auto_timeout' ? '/login?reason=timeout' : '/login', request.url);
   const response = isGet ? NextResponse.redirect(redirectUrl) : NextResponse.json({ success: true });
 
+  const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https:');
+
   response.cookies.set({
     name: 'auth_token',
     value: '',
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttps,
     sameSite: 'lax',
     path: '/',
     maxAge: 0

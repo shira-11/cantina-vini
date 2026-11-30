@@ -156,12 +156,14 @@ export async function POST(request) {
       }
     });
 
-    // Imposta il cookie HttpOnly in modo compatibile con Railway e Mobile
+    const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https:');
+
+    // Imposta il cookie HttpOnly in modo compatibile con HTTP (IP) e HTTPS
     response.cookies.set({
       name: 'auth_token',
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: 7 * 24 * 60 * 60 // 7 giorni
