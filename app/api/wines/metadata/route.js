@@ -1,64 +1,77 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { addCustomMetadata, renameCustomMetadata, removeCustomMetadata } from '@/lib/metadata';
+import { getMetadataCache, setMetadataCache, invalidateAllCaches } from '@/lib/serverCache';
 
 export async function GET() {
   try {
-    const vintages = await prisma.wine.findMany({ distinct: ['vintage'], select: { vintage: true }, where: { vintage: { not: null, not: '' } } });
-    const countries = await prisma.wine.findMany({ distinct: ['country'], select: { country: true }, where: { country: { not: null, not: '' } } });
-    const regions = await prisma.wine.findMany({ distinct: ['region'], select: { region: true }, where: { region: { not: null, not: '' } } });
-    const producers = await prisma.wine.findMany({ distinct: ['producerCellar'], select: { producerCellar: true }, where: { producerCellar: { not: null, not: '' } } });
-    const producerNames = await prisma.wine.findMany({ distinct: ['producer'], select: { producer: true }, where: { producer: { not: null, not: '' } } });
-    const classifications = await prisma.wine.findMany({ distinct: ['classification'], select: { classification: true }, where: { classification: { not: null, not: '' } } });
-    const categories = await prisma.wine.findMany({ distinct: ['category'], select: { category: true }, where: { category: { not: null, not: '' } } });
-    const types = await prisma.wine.findMany({ distinct: ['type'], select: { type: true }, where: { type: { not: null, not: '' } } });
-    const positions = await prisma.wine.findMany({ distinct: ['position'], select: { position: true }, where: { position: { not: null, not: '' } } });
-    const movPositions = await prisma.movement.findMany({ distinct: ['position'], select: { position: true }, where: { position: { not: null, not: '' } } });
-    const collocations = await prisma.wine.findMany({ distinct: ['collocation'], select: { collocation: true }, where: { collocation: { not: null, not: '' } } });
-    const movCollocations = await prisma.movement.findMany({ distinct: ['collocation'], select: { collocation: true }, where: { collocation: { not: null, not: '' } } });
-    const shelfNumbers = await prisma.wine.findMany({ distinct: ['shelfNumber'], select: { shelfNumber: true }, where: { shelfNumber: { not: null, not: '' } } });
-    const movShelfNumbers = await prisma.movement.findMany({ distinct: ['shelfNumber'], select: { shelfNumber: true }, where: { shelfNumber: { not: null, not: '' } } });
+    const cached = getMetadataCache();
+    if (cached) {
+      return new NextResponse(cached.jsonString, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
 
-    // Fetch GrapeVariety metadata
-    const dbGrapes = await prisma.grapeVariety.findMany({ distinct: ['name'], select: { name: true } });
-
-    // Bottle types and movements
-    const wineBottleTypes = await prisma.wine.findMany({ distinct: ['bottleType'], select: { bottleType: true }, where: { bottleType: { not: null, not: '' } } });
-    const movementBottleTypes = await prisma.movement.findMany({ distinct: ['bottleType'], select: { bottleType: true }, where: { bottleType: { not: null, not: '' } } });
-    const reasons = await prisma.movement.findMany({ distinct: ['reason'], select: { reason: true }, where: { reason: { not: null, not: '' } } });
-    const vendors = await prisma.movement.findMany({ distinct: ['vendor'], select: { vendor: true }, where: { vendor: { not: null, not: '' } } });
-    const locations = await prisma.location.findMany({ select: { name: true } });
-
-    // Fetch custom metadata items from SystemSettings
-    const customSettings = await prisma.systemSettings.findMany({
-      where: { key: { startsWith: 'custom_metadata_' } }
-    });
+    // Run 5 lightweight queries in parallel instead of 23 sequential round-trips
+    const [allWineMeta, allMovMeta, dbGrapes, locations, allSettings] = await Promise.all([
+      prisma.wine.findMany({
+        select: {
+          vintage: true,
+          country: true,
+          region: true,
+          producerCellar: true,
+          producer: true,
+          classification: true,
+          category: true,
+          type: true,
+          position: true,
+          collocation: true,
+          shelfNumber: true,
+          bottleType: true
+        }
+      }),
+      prisma.movement.findMany({
+        select: {
+          position: true,
+          collocation: true,
+          shelfNumber: true,
+          bottleType: true,
+          reason: true,
+          vendor: true
+        }
+      }),
+      prisma.grapeVariety.findMany({ distinct: ['name'], select: { name: true } }),
+      prisma.location.findMany({ select: { name: true } }),
+      prisma.systemSettings.findMany({
+        where: {
+          OR: [
+            { key: { startsWith: 'custom_metadata_' } },
+            { key: { startsWith: 'hidden_metadata_' } }
+          ]
+        }
+      })
+    ]);
 
     const customMap = {};
-    customSettings.forEach(s => {
+    const hiddenMap = {};
+    for (const s of allSettings) {
       try {
-        const fieldName = s.key.replace('custom_metadata_', '');
-        customMap[fieldName] = JSON.parse(s.value);
+        if (s.key.startsWith('custom_metadata_')) {
+          customMap[s.key.replace('custom_metadata_', '')] = JSON.parse(s.value);
+        } else if (s.key.startsWith('hidden_metadata_')) {
+          hiddenMap[s.key.replace('hidden_metadata_', '')] = JSON.parse(s.value);
+        }
       } catch (e) { }
-    });
+    }
 
     const getCustom = (field) => {
       const list = customMap[field];
       return Array.isArray(list) ? list : [];
     };
-
-    // Fetch hidden metadata items from SystemSettings
-    const hiddenSettings = await prisma.systemSettings.findMany({
-      where: { key: { startsWith: 'hidden_metadata_' } }
-    });
-
-    const hiddenMap = {};
-    hiddenSettings.forEach(s => {
-      try {
-        const fieldName = s.key.replace('hidden_metadata_', '');
-        hiddenMap[fieldName] = JSON.parse(s.value);
-      } catch (e) { }
-    });
 
     const isNotHidden = (field, val) => {
       if (!val) return false;
@@ -66,6 +79,35 @@ export async function GET() {
       if (!hiddenList || !Array.isArray(hiddenList)) return true;
       return !hiddenList.includes(val);
     };
+
+    const collect = (arr, field) => {
+      const s = new Set();
+      for (const row of arr) {
+        const val = row[field];
+        if (val !== null && val !== undefined && val !== '') s.add(val);
+      }
+      return [...s];
+    };
+
+    const vintages = collect(allWineMeta, 'vintage');
+    const countries = collect(allWineMeta, 'country');
+    const regions = collect(allWineMeta, 'region');
+    const producers = collect(allWineMeta, 'producerCellar');
+    const producerNames = collect(allWineMeta, 'producer');
+    const classifications = collect(allWineMeta, 'classification');
+    const categories = collect(allWineMeta, 'category');
+    const types = collect(allWineMeta, 'type');
+    const positions = collect(allWineMeta, 'position');
+    const collocations = collect(allWineMeta, 'collocation');
+    const shelfNumbers = collect(allWineMeta, 'shelfNumber');
+    const wineBottleTypes = collect(allWineMeta, 'bottleType');
+
+    const movPositions = collect(allMovMeta, 'position');
+    const movCollocations = collect(allMovMeta, 'collocation');
+    const movShelfNumbers = collect(allMovMeta, 'shelfNumber');
+    const movementBottleTypes = collect(allMovMeta, 'bottleType');
+    const reasons = collect(allMovMeta, 'reason');
+    const vendors = collect(allMovMeta, 'vendor');
 
     const defaultRegions = [
       'Toscana', 'Piemonte', 'Trentino Alto Adige', 'Sicilia',
@@ -149,14 +191,16 @@ export async function GET() {
       ]
     };
 
-    // Extract dynamic regions from existing wines to group them by country
-    const dbWines = await prisma.wine.findMany({ select: { country: true, region: true }, where: { country: { not: null, not: '' }, region: { not: null, not: '' } } });
-    const regionsByCountry = { ...countryRegionsMap };
+    // Extract dynamic regions from existing wines (already loaded in allWineMeta)
+    const regionsByCountry = Object.fromEntries(
+      Object.entries(countryRegionsMap).map(([k, v]) => [k, [...v]])
+    );
 
-    // Add existing DB regions to the respective country
-    dbWines.forEach(w => {
+    allWineMeta.forEach(w => {
+      if (!w.country || !w.region) return;
       const c = w.country.trim();
       const r = w.region.trim();
+      if (!c || !r) return;
       if (!regionsByCountry[c]) {
         regionsByCountry[c] = [];
       }
@@ -172,20 +216,20 @@ export async function GET() {
 
     // Extract values, merge with defaults and custom saved values, and sort alphabetically
     const data = {
-      vintages: [...new Set([...getCustom('vintage'), ...vintages.map(v => v.vintage)])].filter(v => isNotHidden('vintage', v)).sort(),
-      countries: [...new Set([...getCustom('country'), ...countries.map(c => c.country)])].filter(c => isNotHidden('country', c)).sort(),
-      regions: [...new Set([...defaultRegions, ...getCustom('region'), ...regions.map(r => r.region)])].filter(r => isNotHidden('region', r)).sort(),
+      vintages: [...new Set([...getCustom('vintage'), ...vintages])].filter(v => isNotHidden('vintage', v)).sort(),
+      countries: [...new Set([...getCustom('country'), ...countries])].filter(c => isNotHidden('country', c)).sort(),
+      regions: [...new Set([...defaultRegions, ...getCustom('region'), ...regions])].filter(r => isNotHidden('region', r)).sort(),
       regionsByCountry: regionsByCountry,
-      producers: [...new Set([...getCustom('producerCellar'), ...producers.map(p => p.producerCellar)])].filter(p => isNotHidden('producerCellar', p)).sort(),
-      producerNames: [...new Set([...getCustom('producer'), ...producerNames.map(p => p.producer)])].filter(p => isNotHidden('producer', p)).sort(),
-      classifications: [...new Set([...getCustom('classification'), ...classifications.map(c => c.classification)])].filter(c => isNotHidden('classification', c)).sort(),
-      categories: [...new Set([...getCustom('category'), ...categories.map(c => c.category)])].filter(c => isNotHidden('category', c)).sort(),
-      types: [...new Set([...defaultTypes, ...getCustom('type'), ...types.map(t => t.type)])].filter(t => isNotHidden('type', t)).sort(),
-      positions: [...new Set([...defaultPositions, ...getCustom('position'), ...positions.map(p => p.position), ...movPositions.map(p => p.position)])].filter(p => isNotHidden('position', p)).sort((a, b) => {
+      producers: [...new Set([...getCustom('producerCellar'), ...producers])].filter(p => isNotHidden('producerCellar', p)).sort(),
+      producerNames: [...new Set([...getCustom('producer'), ...producerNames])].filter(p => isNotHidden('producer', p)).sort(),
+      classifications: [...new Set([...getCustom('classification'), ...classifications])].filter(c => isNotHidden('classification', c)).sort(),
+      categories: [...new Set([...getCustom('category'), ...categories])].filter(c => isNotHidden('category', c)).sort(),
+      types: [...new Set([...defaultTypes, ...getCustom('type'), ...types])].filter(t => isNotHidden('type', t)).sort(),
+      positions: [...new Set([...defaultPositions, ...getCustom('position'), ...positions, ...movPositions])].filter(p => isNotHidden('position', p)).sort((a, b) => {
         return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
       }),
-      collocations: [...new Set([...defaultCollocations, ...getCustom('collocation'), ...collocations.map(c => c.collocation), ...movCollocations.map(c => c.collocation)])].filter(c => isNotHidden('collocation', c)).sort(),
-      shelfNumbers: [...new Set([...defaultShelfNumbers, ...getCustom('shelfNumber'), ...shelfNumbers.map(s => s.shelfNumber), ...movShelfNumbers.map(s => s.shelfNumber)])].filter(s => isNotHidden('shelfNumber', s)).sort((a, b) => {
+      collocations: [...new Set([...defaultCollocations, ...getCustom('collocation'), ...collocations, ...movCollocations])].filter(c => isNotHidden('collocation', c)).sort(),
+      shelfNumbers: [...new Set([...defaultShelfNumbers, ...getCustom('shelfNumber'), ...shelfNumbers, ...movShelfNumbers])].filter(s => isNotHidden('shelfNumber', s)).sort((a, b) => {
         const numA = parseInt(a, 10);
         const numB = parseInt(b, 10);
         if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
@@ -194,12 +238,19 @@ export async function GET() {
       grapeVarieties: [...new Set([...defaultGrapeVarieties, ...getCustom('grapeVarieties'), ...dbGrapes.map(g => g.name)])].filter(g => isNotHidden('grapeVarieties', g)).sort(),
 
       // Movement & Wine metadata
-      bottleTypes: [...new Set([...defaultBottleTypes, ...getCustom('bottleType'), ...wineBottleTypes.map(w => w.bottleType), ...movementBottleTypes.map(b => b.bottleType)])].filter(b => isNotHidden('bottleType', b)).sort(),
-      reasons: [...new Set([...defaultReasons, ...getCustom('reason'), ...reasons.map(r => r.reason), ...locations.map(l => l.name)])].filter(r => isNotHidden('reason', r)).sort(),
-      vendors: [...new Set([...getCustom('vendor'), ...vendors.map(v => v.vendor)])].filter(v => isNotHidden('vendor', v)).sort(),
+      bottleTypes: [...new Set([...defaultBottleTypes, ...getCustom('bottleType'), ...wineBottleTypes, ...movementBottleTypes])].filter(b => isNotHidden('bottleType', b)).sort(),
+      reasons: [...new Set([...defaultReasons, ...getCustom('reason'), ...reasons, ...locations.map(l => l.name)])].filter(r => isNotHidden('reason', r)).sort(),
+      vendors: [...new Set([...getCustom('vendor'), ...vendors])].filter(v => isNotHidden('vendor', v)).sort(),
     };
 
-    return NextResponse.json(data);
+    const entry = setMetadataCache(data);
+    return new NextResponse(entry.jsonString, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      }
+    });
   } catch (error) {
     console.error("Metadata Error:", error);
     return NextResponse.json({ error: "Failed to fetch metadata" }, { status: 500 });
@@ -270,6 +321,7 @@ export async function PUT(request) {
         });
       }
 
+      invalidateAllCaches();
       return NextResponse.json({ success: true });
     }
 
@@ -286,6 +338,7 @@ export async function PUT(request) {
           await prisma.grapeVariety.create({ data: { name: finalVal } });
         }
       }
+      invalidateAllCaches();
       return NextResponse.json({ success: true });
     }
 
@@ -342,6 +395,7 @@ export async function PUT(request) {
       });
     }
 
+    invalidateAllCaches();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Database Error (PUT metadata):", error);

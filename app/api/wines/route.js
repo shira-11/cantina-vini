@@ -2,96 +2,125 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { syncEventEmitter } from '@/lib/eventEmitter';
 import { addCustomMetadata } from '@/lib/metadata';
+import { getWinesCache, setWinesCache } from '@/lib/serverCache';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 export const revalidate = 0;
 
+async function loadAllWines(showArchived) {
+  const cached = getWinesCache(showArchived);
+  if (cached) return cached;
+
+  // Run 4 flat queries in parallel (1 network round-trip to Turso instead of 8+ sequential Prisma includes)
+  const [locations, rawWines, allGrapes, allMovements] = await Promise.all([
+    prisma.location.findMany(),
+    prisma.wine.findMany({
+      where: { isArchived: showArchived },
+      orderBy: { name: 'asc' }
+    }),
+    prisma.grapeVariety.findMany(),
+    prisma.movement.findMany()
+  ]);
+
+  const locMap = new Map(locations.map(l => [l.id, l]));
+
+  const grapesByWine = new Map();
+  for (const g of allGrapes) {
+    let arr = grapesByWine.get(g.wineId);
+    if (!arr) {
+      arr = [];
+      grapesByWine.set(g.wineId, arr);
+    }
+    arr.push(g);
+  }
+
+  const movementsByWine = new Map();
+  for (const m of allMovements) {
+    let arr = movementsByWine.get(m.wineId);
+    if (!arr) {
+      arr = [];
+      movementsByWine.set(m.wineId, arr);
+    }
+    arr.push({
+      ...m,
+      location: m.locationId ? (locMap.get(m.locationId) || null) : null
+    });
+  }
+
+  const winesWithStock = rawWines.map(w => {
+    const wineMovs = movementsByWine.get(w.id) || [];
+    let totalStock = 0;
+    for (const m of wineMovs) {
+      if (m.movementType === 'Ingresso') totalStock += m.quantity;
+      else if (m.movementType === 'Uscita') totalStock -= m.quantity;
+    }
+    return {
+      ...w,
+      grapeVarieties: grapesByWine.get(w.id) || [],
+      movements: wineMovs,
+      totalStock
+    };
+  });
+
+  return setWinesCache(showArchived, winesWithStock);
+}
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search') || '';
-
+    const search = (searchParams.get('search') || '').trim();
     const showArchived = searchParams.get('archived') === 'true';
 
-    let searchConditions = [];
-    if (search) {
-      const stopWords = ['di', 'da', 'in', 'con', 'su', 'per', 'tra', 'fra', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una', 'vino', 'annata', 'del', 'della', 'dello', 'degli', 'delle'];
-      
-      const words = search.toLowerCase()
-        .replace(/italiano/g, 'italia')
-        .replace(/italiana/g, 'italia')
-        .replace(/francese/g, 'francia')
-        .replace(/spagnolo/g, 'spagna')
-        .split(/[\\s,]+/)
-        .filter(w => w.length > 1 && !stopWords.includes(w));
+    const cached = await loadAllWines(showArchived);
 
-      // If after filtering we have no words, fallback to the original whole string
-      const searchTerms = words.length > 0 ? words : [search.trim()];
-
-      searchConditions = searchTerms.map(term => {
-        const numVal = parseInt(term, 10);
-        const isNumeric = !isNaN(numVal) && String(numVal) === term.trim();
-        return {
-          OR: [
-            ...(isNumeric ? [{ id: { equals: numVal } }] : []),
-            { name: { contains: term } },
-            { country: { contains: term } },
-            { category: { contains: term } },
-            { producer: { contains: term } },
-            { producerCellar: { contains: term } },
-            { region: { contains: term } },
-            { collocation: { contains: term } },
-            { shelfNumber: { contains: term } },
-            { classification: { contains: term } },
-            { bottleType: { contains: term } },
-            { vintage: { contains: term } },
-            { movements: { some: { OR: [{ bottleType: { contains: term } }, { location: { name: { contains: term } } }] } } }
-          ]
-        };
+    if (!search) {
+      return new NextResponse(cached.jsonString, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        }
       });
     }
 
-    // Fetch wines along with their movements to calculate total stock
-    const locations = await prisma.location.findMany();
-    const locMap = new Map(locations.map(l => [l.id, l]));
+    const stopWords = ['di', 'da', 'in', 'con', 'su', 'per', 'tra', 'fra', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una', 'vino', 'annata', 'del', 'della', 'dello', 'degli', 'delle'];
+    const words = search.toLowerCase()
+      .replace(/italiano/g, 'italia')
+      .replace(/italiana/g, 'italia')
+      .replace(/francese/g, 'francia')
+      .replace(/spagnolo/g, 'spagna')
+      .split(/[\s,]+/)
+      .filter(w => w.length > 1 && !stopWords.includes(w));
 
-    const raw = await prisma.wine.findMany({
-      where: {
-        isArchived: showArchived,
-        ...(searchConditions.length > 0 ? { AND: searchConditions } : {})
-      },
-      include: {
-        grapeVarieties: true,
-        movements: true
-      },
-      orderBy: {
-        name: 'asc'
-      }
+    const searchTerms = words.length > 0 ? words : [search.toLowerCase()];
+
+    const filtered = cached.data.filter(w => {
+      return searchTerms.every(term => {
+        const numVal = parseInt(term, 10);
+        const isNumeric = !isNaN(numVal) && String(numVal) === term;
+        if (isNumeric && w.id === numVal) return true;
+        if (w.name && w.name.toLowerCase().includes(term)) return true;
+        if (w.country && w.country.toLowerCase().includes(term)) return true;
+        if (w.category && w.category.toLowerCase().includes(term)) return true;
+        if (w.producer && w.producer.toLowerCase().includes(term)) return true;
+        if (w.producerCellar && w.producerCellar.toLowerCase().includes(term)) return true;
+        if (w.region && w.region.toLowerCase().includes(term)) return true;
+        if (w.collocation && w.collocation.toLowerCase().includes(term)) return true;
+        if (w.shelfNumber && w.shelfNumber.toLowerCase().includes(term)) return true;
+        if (w.classification && w.classification.toLowerCase().includes(term)) return true;
+        if (w.bottleType && w.bottleType.toLowerCase().includes(term)) return true;
+        if (w.vintage && w.vintage.toLowerCase().includes(term)) return true;
+        if (w.position && w.position.toLowerCase().includes(term)) return true;
+        if (w.movements && w.movements.some(m =>
+          (m.bottleType && m.bottleType.toLowerCase().includes(term)) ||
+          (m.location && m.location.name && m.location.name.toLowerCase().includes(term))
+        )) return true;
+        return false;
+      });
     });
 
-    const wines = raw.map(w => ({
-      ...w,
-      movements: (w.movements || []).map(m => ({
-        ...m,
-        location: locMap.get(m.locationId) || null
-      }))
-    }));
-
-    // Calculate total quantity for each wine
-    const winesWithStock = wines.map(wine => {
-      let totalStock = 0;
-      for (const m of wine.movements) {
-        if (m.movementType === 'Ingresso') totalStock += m.quantity;
-        else if (m.movementType === 'Uscita') totalStock -= m.quantity;
-      }
-      return {
-        ...wine,
-        totalStock
-      };
-    });
-
-    return NextResponse.json(winesWithStock);
+    return NextResponse.json(filtered);
   } catch (error) {
     console.error("Database Error:", error);
     return NextResponse.json({ error: "Failed to fetch wines" }, { status: 500 });

@@ -508,10 +508,21 @@ export default function Home() {
     }
   }, [wines.length]);
 
-  const fetchWines = async () => {
+  const fetchAbortRef = useRef(null);
+  const initialFetchDoneRef = useRef(false);
+
+  const fetchWines = async (searchOverride) => {
+    const q = searchOverride !== undefined ? searchOverride : search;
     if (!wines.length) setLoading(true);
+    if (fetchAbortRef.current) {
+      fetchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
     try {
-      const res = await fetch(`/api/wines?search=${search}&archived=${showArchive}&t=${Date.now()}`);
+      const res = await fetch(`/api/wines?search=${encodeURIComponent(q)}&archived=${showArchive}&t=${Date.now()}`, {
+        signal: controller.signal
+      });
       const data = await res.json();
       if (Array.isArray(data)) {
         setWines(data);
@@ -520,15 +531,25 @@ export default function Home() {
         setWines([]);
       }
     } catch (err) {
-      console.error(err);
+      if (err?.name !== 'AbortError') console.error(err);
     } finally {
-      setLoading(false);
+      if (fetchAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchWinesRef.current = fetchWines;
-    fetchWines();
+    fetchWinesRef.current = () => fetchWines(search);
+    if (!initialFetchDoneRef.current) {
+      initialFetchDoneRef.current = true;
+      fetchWines(search);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchWines(search);
+    }, search ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search, showArchive]);
 
   const canViewFilter = (filterId) => {
