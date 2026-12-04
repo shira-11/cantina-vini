@@ -84,6 +84,15 @@ export async function GET(request) {
       });
     }
 
+    // Exact ID shortcut for QR code scans or direct ID search (e.g. "11203")
+    if (/^\d+$/.test(search)) {
+      const exactId = parseInt(search, 10);
+      const exactWine = cached.data.find(w => w.id === exactId);
+      if (exactWine) {
+        return NextResponse.json([exactWine]);
+      }
+    }
+
     const stopWords = ['di', 'da', 'in', 'con', 'su', 'per', 'tra', 'fra', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una', 'vino', 'annata', 'del', 'della', 'dello', 'degli', 'delle'];
     const words = search.toLowerCase()
       .replace(/italiano/g, 'italia')

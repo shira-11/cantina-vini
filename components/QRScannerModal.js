@@ -30,11 +30,39 @@ export default function QRScannerModal({ onClose, onScanSuccess }) {
       osc.stop(audioCtx.currentTime + 0.15);
     } catch (e) {}
 
-    // Parse wine ID from URL or text (e.g. https://.../wine/1234 or ID 1234)
+    // Parse wine ID from URL query params (?search=1234, ?id=1234), /wine/1234 path, or bare numeric ID
+    // IMPORTANT: Never grab numbers from the hostname/port (e.g. "2024" in casemp2024.xyz or "80" in 80.211.32.222)!
     let wineId = null;
-    const match = decodedText.match(/\/wine\/(\d+)/i) || decodedText.match(/(\d+)/);
-    if (match) {
-      wineId = match[1];
+    const rawText = (decodedText || '').trim();
+
+    try {
+      const parsedUrl = new URL(rawText);
+      const paramId =
+        parsedUrl.searchParams.get('search') ||
+        parsedUrl.searchParams.get('id') ||
+        parsedUrl.searchParams.get('wine') ||
+        parsedUrl.searchParams.get('scan') ||
+        parsedUrl.searchParams.get('q');
+      if (paramId && /^\d+$/.test(paramId.trim())) {
+        wineId = paramId.trim();
+      } else {
+        const pathMatch = parsedUrl.pathname.match(/\/wine\/(\d+)/i);
+        if (pathMatch) {
+          wineId = pathMatch[1];
+        }
+      }
+    } catch (e) {
+      // Not a full URL: try query/path patterns, or bare numeric ID
+      const queryMatch = rawText.match(/[?&](?:search|id|wine|scan|q)=(\d+)/i);
+      const pathMatch = rawText.match(/\/wine\/(\d+)/i);
+      const bareIdMatch = rawText.match(/^#?(?:id[\s:_-]*)?(\d+)$/i);
+      if (queryMatch) {
+        wineId = queryMatch[1];
+      } else if (pathMatch) {
+        wineId = pathMatch[1];
+      } else if (bareIdMatch) {
+        wineId = bareIdMatch[1];
+      }
     }
 
     const { onClose: handleClose, onScanSuccess: handleScanSuccess } = callbacksRef.current;

@@ -222,16 +222,31 @@ export default function Home() {
     });
   };
 
+  const emptyFilters = {
+    country: '', region: '', collocation: '', producerCellar: '', producer: '',
+    classification: '', category: '', location: '', availability: '', photo: '', bottleType: ''
+  };
+
   const [filters, setFilters] = useState(() => {
     if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const hasUrlSearch = urlParams.get('search') || urlParams.get('scan') || urlParams.get('q') || urlParams.get('id') || urlParams.get('wine');
+      if (hasUrlSearch) return emptyFilters;
       const cached = sessionStorage.getItem('homeFilters');
       if (cached) return JSON.parse(cached);
     }
-    return {
-      country: '', region: '', collocation: '', producerCellar: '', producer: '',
-      classification: '', category: '', location: '', availability: '', photo: '', bottleType: ''
-    };
+    return emptyFilters;
   });
+
+  const handleQRScanSuccess = (wineId) => {
+    const cleanId = String(wineId).trim();
+    setFilters(emptyFilters);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('homeFilters');
+    }
+    setSearch(cleanId);
+    setShowQRScanner(false);
+  };
 
   const [sortOrder, setSortOrder] = useState('asc');
 
@@ -565,6 +580,10 @@ export default function Home() {
     return 'badge';
   };
 
+  const trimmedSearch = (search || '').trim();
+  const isPureNumericSearch = /^\d+$/.test(trimmedSearch);
+  const hasExactWineIdMatch = isPureNumericSearch && wines.some(w => String(w.id) === trimmedSearch);
+
   const filteredWines = wines.map(w => {
     let displayStock = w.totalStock;
     if (canViewFilter('location') && filters.location) {
@@ -580,8 +599,11 @@ export default function Home() {
     return { ...w, displayStock };
   }).filter(w => {
     // Filtro per testo di ricerca o ID vino da QR code
-    if (search && search.trim()) {
-      const q = search.toLowerCase().trim();
+    if (trimmedSearch) {
+      if (hasExactWineIdMatch) {
+        return String(w.id) === trimmedSearch;
+      }
+      const q = trimmedSearch.toLowerCase();
       const idMatch = String(w.id) === q;
       const nameMatch = w.name?.toLowerCase().includes(q);
       const producerMatch = (w.producerCellar || w.producer || '')?.toLowerCase().includes(q);
@@ -948,15 +970,7 @@ export default function Home() {
         {showQRScanner && (
           <QRScannerModal
             onClose={() => setShowQRScanner(false)}
-            onScanSuccess={(wineId) => {
-              const foundWine = wines.find(w => String(w.id) === String(wineId));
-              if (foundWine) {
-                setSearch(foundWine.name);
-              } else {
-                setSearch(String(wineId));
-              }
-              setShowQRScanner(false);
-            }}
+            onScanSuccess={handleQRScanSuccess}
           />
         )}
         {qrWineModal && (
@@ -2235,15 +2249,7 @@ export default function Home() {
       {showQRScanner && (
         <QRScannerModal
           onClose={() => setShowQRScanner(false)}
-          onScanSuccess={(wineId) => {
-            const foundWine = wines.find(w => String(w.id) === String(wineId));
-            if (foundWine) {
-              setSearch(foundWine.name);
-            } else {
-              setSearch(String(wineId));
-            }
-            setShowQRScanner(false);
-          }}
+          onScanSuccess={handleQRScanSuccess}
         />
       )}
 
