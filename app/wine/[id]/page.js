@@ -2034,6 +2034,8 @@ export default function WineDetail({ params }) {
                               return idNumB - idNumA;
                             })
                             .filter(m => {
+                              // Nascondi le vecchie righe vuote di sistema ('Modifica' / 'Nuova Scheda Vino' con Q.tà 0)
+                              if ((m.movementType === 'Modifica' || m.reason === 'Nuova Scheda Vino') && Number(m.quantity || 0) === 0) return false;
                               if (selectedLocationFilter && m.locationId?.toString() !== selectedLocationFilter) return false;
                               if (userAllowedLocations && m.location?.name && !userAllowedLocations.includes(m.location.name)) return false;
                               return true;
