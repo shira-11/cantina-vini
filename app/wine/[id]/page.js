@@ -339,8 +339,8 @@ export default function WineDetail({ params }) {
     if (unwrappedParams.id === 'new') {
       const defaultWine = {
         name: '', vintage: '', country: '', region: '', collocation: '', shelfNumber: '', producerCellar: '',
-        classification: '', category: '', type: '', alcoholContent: '',
-        tempMin: '14', tempMax: '16', notes: '', photo: null, photoBack: null
+        producer: '', classification: '', category: '', type: '', alcoholContent: '',
+        tempMin: '', tempMax: '', notes: '', photo: null, photoBack: null
       };
       setWine(defaultWine);
       setOriginalWine(defaultWine);
@@ -2201,38 +2201,6 @@ export default function WineDetail({ params }) {
                         placeholder="Es. Barolo Riserva"
                         value={wine.name || ''}
                         onChange={e => setWine({ ...wine, name: e.target.value })}
-                        onBlur={async () => {
-                          if (unwrappedParams.id === 'new' && wine.name && wine.name.trim() !== '') {
-                            try {
-                              const res = await fetch(`/api/wines/metadata-by-name?name=${encodeURIComponent(wine.name)}`);
-                              if (res.ok) {
-                                const existingData = await res.json();
-                                if (existingData) {
-                                  const pCellar = existingData.producerCellar || '';
-                                  const pProd = existingData.producer || '';
-                                  setWine(prev => ({
-                                    ...prev,
-                                    photo: prev.photo || existingData.photo || '',
-                                    photoBack: prev.photoBack || existingData.photoBack || '',
-                                    country: prev.country || existingData.country || 'Italia',
-                                    region: prev.region || existingData.region || '',
-                                    producerCellar: prev.producerCellar || pCellar,
-                                    producer: prev.producer || pProd,
-                                    classification: prev.classification || existingData.classification || '',
-                                    category: prev.category || existingData.category || '',
-                                    type: prev.type || existingData.type || '',
-                                    alcoholContent: prev.alcoholContent || existingData.alcoholContent || '',
-                                    tempMin: prev.tempMin || existingData.tempMin || '',
-                                    tempMax: prev.tempMax || existingData.tempMax || '',
-                                    grapeVarieties: (prev.grapeVarieties && prev.grapeVarieties.length > 0) ? prev.grapeVarieties : (existingData.grapeVarieties || [])
-                                  }));
-                                }
-                              }
-                            } catch (err) {
-                              console.error('Failed to fetch existing metadata:', err);
-                            }
-                          }
-                        }}
                       />
                     </div>
                     <div className="form-grid">
