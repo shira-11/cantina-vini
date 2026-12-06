@@ -24,10 +24,18 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "Wine not found" }, { status: 404 });
     }
 
-    // Fetch all vintages of the same wine
+    // Fetch all vintages of the same wine (case-insensitive + trimmed so capitalization/spaces never split siblings)
+    const targetNameNorm = (wine.name || '').trim().toLowerCase();
+    const allWineNames = await prisma.wine.findMany({
+      select: { id: true, name: true }
+    });
+    const siblingIds = allWineNames
+      .filter(w => (w.name || '').trim().toLowerCase() === targetNameNorm)
+      .map(w => w.id);
+
     const allVintages = await prisma.wine.findMany({
       where: {
-        name: wine.name
+        id: { in: siblingIds.length > 0 ? siblingIds : [wine.id] }
       },
       select: {
         id: true,
@@ -210,11 +218,15 @@ export async function PUT(request, { params }) {
       changedFieldNames.push('foto retro');
     }
 
+    const trimmedNewName = data.name ? data.name.trim() : data.name;
+    const oldNameNorm = (currentWine.name || '').trim().toLowerCase();
+    const newNameNorm = (trimmedNewName || '').trim().toLowerCase();
+
     // We update the basic info here
     const updatedWine = await prisma.wine.update({
       where: { id: wineId },
       data: {
-        name: data.name,
+        name: trimmedNewName,
         vintage: data.vintage,
         country: data.country,
         region: data.region,
@@ -249,17 +261,27 @@ export async function PUT(request, { params }) {
       }
     });
 
-    // CASCADE UPDATE: Sincronizza i dati base (Nazione, Regione, Produttore, ecc.) con le altre annate dello stesso vino
-    if (data.name && data.name.trim() !== '') {
-      const otherWines = await prisma.wine.findMany({
-        where: { name: data.name.trim(), id: { not: wineId } }
+    // CASCADE UPDATE: Sincronizza Nome e dati base (Nazione, Regione, Produttore, Categoria, ecc.) con tutte le altre annate dello stesso vino
+    // Confronto case-insensitive e trimmed sia sul vecchio nome che sul nuovo nome
+    if (trimmedNewName && trimmedNewName !== '') {
+      const candidateWines = await prisma.wine.findMany({
+        where: { id: { not: wineId } },
+        select: { id: true, name: true }
+      });
+
+      const otherWines = candidateWines.filter(w => {
+        const n = (w.name || '').trim().toLowerCase();
+        return (oldNameNorm && n === oldNameNorm) || (newNameNorm && n === newNameNorm);
       });
 
       if (otherWines.length > 0) {
-        // Aggiorna campi base per tutte le altre annate
+        const otherIds = otherWines.map(w => w.id);
+
+        // Aggiorna nome e campi base per tutte le altre annate dello stesso vino
         await prisma.wine.updateMany({
-          where: { name: data.name.trim(), id: { not: wineId } },
+          where: { id: { in: otherIds } },
           data: {
+            name: trimmedNewName,
             country: data.country,
             region: data.region,
             producerCellar: data.producerCellar,

@@ -147,7 +147,7 @@ export async function POST(request) {
 
     const newWine = await prisma.wine.create({
       data: {
-        name: data.name,
+        name: data.name ? data.name.trim() : data.name,
         vintage: data.vintage,
         country: data.country,
         region: data.region,
