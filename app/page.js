@@ -89,7 +89,32 @@ export default function Home() {
   const [forceDesktop, setForceDesktop] = useState(false);
   const [isGlobalLogOpen, setIsGlobalLogOpen] = useState(false);
   const [showPdfMenu, setShowPdfMenu] = useState(false);
+  const pdfMenuRef = useRef(null);
   const [showHelp, setShowHelp] = useState(false);
+
+  useEffect(() => {
+    if (!showPdfMenu) return;
+    const handleOutsideClick = (e) => {
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target)) {
+        setShowPdfMenu(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowPdfMenu(false);
+    };
+    const handleWindowBlur = () => setShowPdfMenu(false);
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [showPdfMenu]);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth <= 1024);
@@ -917,11 +942,11 @@ export default function Home() {
     try {
       const parsed = JSON.parse(currentUser.allowedLocations);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch(e) {}
+    } catch (e) { }
     return null;
   })();
 
-  const availableLocations = userAllowedLocations 
+  const availableLocations = userAllowedLocations
     ? uniqueLocations.filter(loc => userAllowedLocations.includes(loc))
     : uniqueLocations;
 
@@ -1731,12 +1756,17 @@ export default function Home() {
                   {canViewButton('print_pdf') && (
                     <>
                       <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
-                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                        <div className="toolbar-icon" onClick={() => {
+                      <div ref={pdfMenuRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                        <div className="toolbar-icon" onClick={(e) => {
+                          e.stopPropagation();
+                          if (showPdfMenu) {
+                            setShowPdfMenu(false);
+                            return;
+                          }
                           const targetGroups = selectedGroups.length > 0 ? groupedWinesArray.filter(g => selectedGroups.includes(g.name)) : groupedWinesArray;
                           if (targetGroups.length === 0) { alert('Nessun vino selezionato/filtrato.'); return; }
                           sessionStorage.setItem('printWineNames', JSON.stringify(targetGroups.map(g => g.name)));
-                          setShowPdfMenu(!showPdfMenu);
+                          setShowPdfMenu(true);
                         }} title="Stampa Elenco Giacenze Dettagliato (PDF)">
                           <FileText size={24} color="#f43f5e" />
                         </div>
@@ -1771,7 +1801,8 @@ export default function Home() {
                                 style={{ padding: '12px 16px', fontSize: '14px', cursor: 'pointer', borderBottom: idx < 3 ? '1px solid #f1f5f9' : 'none' }}
                                 onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
                                 onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setShowPdfMenu(false);
                                   const newWin = window.open(`/print/giacenze-dettaglio?sort=${opt.sort}`, '_blank');
                                   if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
