@@ -16,6 +16,7 @@ export default function PrintGiacenzeDettaglio() {
   const [showOnlyDisp, setShowOnlyDisp] = useState(false);
   const [isLandscape, setIsLandscape] = useState(true);
   const [hideEmptyLocations, setHideEmptyLocations] = useState(false);
+  const [hideEmptyRows, setHideEmptyRows] = useState(true);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -41,13 +42,19 @@ export default function PrintGiacenzeDettaglio() {
             }
           }
           
-          // Sort A-Z based on requested parameter
+          // Sort A-Z based on requested parameter, then by name and vintage
           filtered.sort((a, b) => {
-            let valA = (a[sort] || '').toString().toLowerCase();
-            let valB = (b[sort] || '').toString().toLowerCase();
+            const valA = (a[sort] || '').toString().toLowerCase();
+            const valB = (b[sort] || '').toString().toLowerCase();
             if (valA < valB) return -1;
             if (valA > valB) return 1;
-            return 0;
+            const nameA = (a.name || '').toString().toLowerCase();
+            const nameB = (b.name || '').toString().toLowerCase();
+            if (nameA < nameB) return -1;
+            if (nameA > nameB) return 1;
+            const vA = parseInt(a.vintage || '0', 10) || 0;
+            const vB = parseInt(b.vintage || '0', 10) || 0;
+            return vA - vB;
           });
 
           setWines(filtered);
@@ -80,7 +87,16 @@ export default function PrintGiacenzeDettaglio() {
     if (!hideEmptyLocations) return true;
     return wines.some(w => {
       if (!w.movements) return false;
-      return w.movements.some(m => m.location?.name === loc && (m.quantity || 0) > 0);
+      let ing = 0;
+      let usc = 0;
+      w.movements.forEach(m => {
+        if (m.location?.name === loc) {
+          const qty = m.quantity || 0;
+          if (m.movementType === 'Ingresso') ing += qty;
+          if (m.movementType === 'Uscita') usc += qty;
+        }
+      });
+      return (ing - usc) > 0;
     });
   });
 
@@ -252,6 +268,28 @@ export default function PrintGiacenzeDettaglio() {
               {showOnlyDisp ? '⚡ Compatta (Solo Disp.)' : '📊 Completa (Disp+Usato)'}
             </button>
 
+            {/* Tasto Solo Vini Disponibili (Nascondi righe vuote) */}
+            <button
+              onClick={() => setHideEmptyRows(!hideEmptyRows)}
+              style={{
+                padding: '8px 12px',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                background: hideEmptyRows ? '#10b981' : '#334155',
+                color: 'white',
+                border: hideEmptyRows ? '2px solid #6ee7b7' : '1px solid #64748b',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+              }}
+              title="Mostra solo i vini/annate attualmente disponibili (> 0 bottiglie) nelle cantine selezionate"
+            >
+              {hideEmptyRows ? '✅ Solo Disponibili' : '📋 Anche Vuote (0)'}
+            </button>
+
             {/* Tasto Nascondi Cantine senza Giacenza */}
             <button
               onClick={() => setHideEmptyLocations(!hideEmptyLocations)}
@@ -301,9 +339,9 @@ export default function PrintGiacenzeDettaglio() {
 
                   const { jsPDF } = await import('jspdf');
                   const html2canvas = (await import('html2canvas')).default;
-                  const page = document.querySelector('.print-page');
+                  const pageNodes = Array.from(document.querySelectorAll('.print-page'));
 
-                  if (!page) {
+                  if (pageNodes.length === 0) {
                     btn.innerHTML = originalHtml;
                     btn.disabled = false;
                     return;
@@ -312,17 +350,18 @@ export default function PrintGiacenzeDettaglio() {
                   const originalBg = document.body.style.backgroundColor;
                   document.body.style.backgroundColor = 'white';
 
-                  const canvas = await html2canvas(page, { scale: 2, useCORS: true, logging: false });
-                  const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
                   const pdf = new jsPDF(isLandscape ? 'l' : 'p', 'mm', 'a4');
                   const pdfWidth = pdf.internal.pageSize.getWidth();
                   const pdfHeight = pdf.internal.pageSize.getHeight();
 
-                  const imgProps = pdf.getImageProperties(imgData);
-                  const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
-
-                  pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, Math.min(imgHeight, pdfHeight));
+                  for (let i = 0; i < pageNodes.length; i++) {
+                    if (i > 0) pdf.addPage();
+                    const canvas = await html2canvas(pageNodes[i], { scale: 2, useCORS: true, logging: false });
+                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                    const imgProps = pdf.getImageProperties(imgData);
+                    const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                    pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, Math.min(imgHeight, pdfHeight));
+                  }
 
                   pdf.save(fileName);
 
@@ -410,21 +449,58 @@ export default function PrintGiacenzeDettaglio() {
             }
           }
 
+          // Compute stock per selected locations BEFORE pagination so empty/0-stock rows are cleanly excluded
+          const computedRows = wines.map((w) => {
+            let globalIngresso = 0;
+            let globalUscita = 0;
+            const locStats = {};
+            locationsToRender.forEach(loc => {
+              locStats[loc] = { ingresso: 0, uscita: 0 };
+            });
+
+            if (w.movements && w.movements.length > 0) {
+              w.movements.forEach(m => {
+                const qty = m.quantity || 0;
+                const isIngresso = m.movementType === 'Ingresso';
+                const isUscita = m.movementType === 'Uscita';
+
+                if (m.location && m.location.name && locationsToRender.includes(m.location.name)) {
+                  const lName = m.location.name;
+                  if (isIngresso) {
+                    globalIngresso += qty;
+                    locStats[lName].ingresso += qty;
+                  }
+                  if (isUscita) {
+                    globalUscita += qty;
+                    locStats[lName].uscita += qty;
+                  }
+                }
+              });
+            }
+
+            const dispGlobale = globalIngresso - globalUscita;
+            return { w, globalIngresso, globalUscita, dispGlobale, locStats };
+          });
+
+          const rowsToRender = hideEmptyRows
+            ? computedRows.filter(r => r.dispGlobale > 0)
+            : computedRows;
+
           const pages = [];
           let currentIdx = 0;
           const rowsPerPageFirst = isLandscape ? 16 : 24;
           const rowsPerPageNext = isLandscape ? 20 : 28;
 
-          while (currentIdx < wines.length) {
+          while (currentIdx < rowsToRender.length) {
             const isFirstPage = pages.length === 0;
             const limit = isFirstPage ? rowsPerPageFirst : rowsPerPageNext;
-            pages.push(wines.slice(currentIdx, currentIdx + limit));
+            pages.push(rowsToRender.slice(currentIdx, currentIdx + limit));
             currentIdx += limit;
           }
 
           if (pages.length === 0) pages.push([]);
 
-          return pages.map((pageWines, pageIndex) => (
+          return pages.map((pageRows, pageIndex) => (
             <div key={pageIndex} className="print-page" style={{ display: 'flex', flexDirection: 'column' }}>
               {pageIndex === 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: '10px', marginBottom: '15px' }}>
@@ -458,37 +534,13 @@ export default function PrintGiacenzeDettaglio() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pageWines.map((w, idx) => {
-                    let globalIngresso = 0;
-                    let globalUscita = 0;
-                    
-                    const locStats = {};
-                    locationsToRender.forEach(loc => {
-                      locStats[loc] = { ingresso: 0, uscita: 0 };
-                    });
-
-                    if (w.movements && w.movements.length > 0) {
-                      w.movements.forEach(m => {
-                        const qty = m.quantity || 0;
-                        const isIngresso = m.movementType === 'Ingresso';
-                        const isUscita = m.movementType === 'Uscita';
-                        
-                        if (m.location && m.location.name && locationsToRender.includes(m.location.name)) {
-                          const lName = m.location.name;
-                          if (isIngresso) {
-                            globalIngresso += qty;
-                            locStats[lName].ingresso += qty;
-                          }
-                          if (isUscita) {
-                            globalUscita += qty;
-                            locStats[lName].uscita += qty;
-                          }
-                        }
-                      });
-                    }
-
-                    const dispGlobale = globalIngresso - globalUscita;
-
+                  {pageRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={colLayout.length + 3 + locationsToRender.length * (showOnlyDisp ? 1 : 2)} style={{ padding: '20px', color: '#64748b' }}>
+                        Nessun vino attualmente disponibile nelle cantine selezionate.
+                      </td>
+                    </tr>
+                  ) : pageRows.map(({ w, globalIngresso, globalUscita, dispGlobale, locStats }, idx) => {
                     return (
                       <tr key={w.id || idx}>
                         {colLayout.map((col, i) => {
