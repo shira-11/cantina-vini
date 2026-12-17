@@ -15,6 +15,7 @@ export default function PrintScheda() {
   const [showOnlyDisp, setShowOnlyDisp] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [hideEmptyLocations, setHideEmptyLocations] = useState(false);
+  const [hideEmptyRows, setHideEmptyRows] = useState(true);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -612,6 +613,57 @@ export default function PrintScheda() {
                 {showOnlyDisp ? '⚡ Compatta (Solo Disp.)' : '📊 Completa (Disp+Usato)'}
               </button>
 
+              {/* Scelta Annate: Solo Disponibili vs Tutte le Annate (anche a 0) */}
+              <div style={{
+                display: 'inline-flex',
+                background: '#1e293b',
+                borderRadius: '8px',
+                padding: '3px',
+                border: '1px solid #475569',
+                gap: '3px'
+              }}>
+                <button
+                  onClick={() => setHideEmptyRows(true)}
+                  style={{
+                    padding: '6px 11px',
+                    fontSize: '13px',
+                    fontWeight: 'bold',
+                    background: hideEmptyRows ? '#10b981' : 'transparent',
+                    color: hideEmptyRows ? 'white' : '#cbd5e1',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    transition: 'all 0.15s'
+                  }}
+                  title="Mostra solo i vini e le annate attualmente disponibili (> 0 bottiglie) nelle cantine selezionate"
+                >
+                  ✅ Solo Disponibili
+                </button>
+                <button
+                  onClick={() => setHideEmptyRows(false)}
+                  style={{
+                    padding: '6px 11px',
+                    fontSize: '13px',
+                    fontWeight: 'bold',
+                    background: !hideEmptyRows ? '#f59e0b' : 'transparent',
+                    color: !hideEmptyRows ? 'white' : '#cbd5e1',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    transition: 'all 0.15s'
+                  }}
+                  title="Mostra tutte le annate dei vini selezionati, incluse le righe a 0"
+                >
+                  📋 Tutte le Annate (anche a 0)
+                </button>
+              </div>
+
               {/* Tasto Nascondi Cantine senza Giacenza */}
               <button
                 onClick={() => setHideEmptyLocations(!hideEmptyLocations)}
@@ -631,7 +683,7 @@ export default function PrintScheda() {
                 }}
                 title="Nascondi colonne delle cantine che non hanno giacenza per questo vino"
               >
-                {hideEmptyLocations ? '🧹 Solo Cantine Attive' : '👁️ Mostra Tutte'}
+                {hideEmptyLocations ? '🧹 Solo Cantine Piene' : '🏛️ Tutte le Cantine'}
               </button>
 
               <button
@@ -800,7 +852,35 @@ export default function PrintScheda() {
       </div>
 
       <div id="pdf-content">
-        {sections.map((section, sectionIndex) => (
+        {(() => {
+          const getWineSelectedDisp = (w) =>
+            selectedLocations.reduce((sum, loc) => sum + (calculateLocationStats(w, loc).disp || 0), 0);
+
+          const filteredSections = sections
+            .map((sec) => {
+              if (!hideEmptyRows) return sec;
+              const activeGroups = sec.groups
+                .map((g) => {
+                  const availWines = g.wines.filter((w) => getWineSelectedDisp(w) > 0);
+                  if (availWines.length === 0) return null;
+                  const fallbackPhoto = g.wines.find((w) => w.photo)?.photo || null;
+                  return { ...g, wines: availWines, fallbackPhoto };
+                })
+                .filter(Boolean);
+              if (activeGroups.length === 0) return null;
+              return { ...sec, groups: activeGroups };
+            })
+            .filter(Boolean);
+
+          if (filteredSections.length === 0) {
+            return (
+              <div className="print-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: '18px' }}>
+                Nessun vino attualmente disponibile nelle cantine selezionate.
+              </div>
+            );
+          }
+
+          return filteredSections.map((section, sectionIndex) => (
           <React.Fragment key={`section-${sectionIndex}`}>
             {(section.title || (section.coverLines && section.coverLines.length > 0)) && (
               <div className="print-page cover-page">
@@ -842,7 +922,7 @@ export default function PrintScheda() {
                   if (!matrix[cat]) matrix[cat] = {};
                   if (!matrix[cat][reg]) matrix[cat][reg] = 0;
                   
-                  matrix[cat][reg] += (w.totalStock || 0);
+                  matrix[cat][reg] += getWineSelectedDisp(w);
                 }
               }
 
@@ -945,7 +1025,7 @@ export default function PrintScheda() {
                 }
 
                 const mainWine = group.wines.find(w => w.photo) || group.wines[0];
-                const photo = mainWine.photo || null;
+                const photo = mainWine.photo || group.fallbackPhoto || null;
                 const sortedWines = [...group.wines].sort((a, b) => parseInt(a.vintage || 0) - parseInt(b.vintage || 0));
 
                 if (sortedWines.length <= ROWS_FIRST) {
@@ -1068,7 +1148,7 @@ export default function PrintScheda() {
                             </thead>
                             <tbody>
                               {isFirst && (() => {
-                                const groupTotDisp = group.wines.reduce((acc, w) => acc + (w.totalStock || 0), 0);
+                                const groupTotDisp = group.wines.reduce((acc, w) => acc + getWineSelectedDisp(w), 0);
                                 return (
                                   <tr style={{ background: 'white', fontWeight: 'bold', borderBottom: '1px solid #ccc' }}>
                                     <td colSpan="4" style={{ textAlign: 'right', paddingRight: '0.5rem', fontStyle: 'italic', color: '#334155' }}>Totali:</td>
@@ -1130,7 +1210,7 @@ export default function PrintScheda() {
                                     const movementsWithPrice = [...wine.movements].filter(m => m.price != null).sort((a, b) => new Date(b.date) - new Date(a.date));
                                     return movementsWithPrice.length > 0 ? movementsWithPrice[0].price : null;
                                   })())}</td>
-                                  <td style={{ borderRight: '2px solid #ccc', fontWeight: 'bold' }}>{wine.totalStock || 0}</td>
+                                  <td style={{ borderRight: '2px solid #ccc', fontWeight: 'bold' }}>{getWineSelectedDisp(wine)}</td>
                                   {locationsToRender.map(loc => {
                                     const stats = calculateLocationStats(wine, loc);
                                     return (
@@ -1158,7 +1238,8 @@ export default function PrintScheda() {
               });
             })()}
           </React.Fragment>
-        ))}
+        ));
+        })()}
       </div>
     </>
   );
