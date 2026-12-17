@@ -427,7 +427,13 @@ export async function DELETE(request, { params }) {
       if (url) await deletePhysicalFile(url);
     }
 
-    // Infine, elimina il vino dal database (questo eliminerà a cascata anche archivedPhotos)
+    // Pulizia esplicita dei record collegati (su Turso/libSQL ON DELETE CASCADE potrebbe non scattare)
+    await prisma.movement.deleteMany({ where: { wineId } });
+    await prisma.grapeVariety.deleteMany({ where: { wineId } });
+    await prisma.winePhoto.deleteMany({ where: { wineId } });
+    await prisma.inventoryItem.deleteMany({ where: { wineId } });
+
+    // Infine, elimina il vino dal database
     await prisma.wine.delete({
       where: { id: wineId }
     });

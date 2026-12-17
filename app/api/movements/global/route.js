@@ -26,7 +26,7 @@ export async function GET(request) {
       };
     }
 
-    const movements = await prisma.movement.findMany({
+    const rawMovements = await prisma.movement.findMany({
       where: dateFilter,
       skip,
       take: limit,
@@ -34,15 +34,6 @@ export async function GET(request) {
         date: 'desc'
       },
       include: {
-        wine: {
-          select: {
-            id: true,
-            name: true,
-            vintage: true,
-            producer: true,
-            photo: true
-          }
-        },
         location: {
           select: {
             name: true
@@ -50,6 +41,33 @@ export async function GET(request) {
         }
       }
     });
+
+    // Load referenced wines separately so deleted/orphan wineIds can NEVER crash the global log
+    const wineIds = [...new Set(rawMovements.map(m => m.wineId).filter(Boolean))];
+    const winesList = wineIds.length > 0
+      ? await prisma.wine.findMany({
+          where: { id: { in: wineIds } },
+          select: {
+            id: true,
+            name: true,
+            vintage: true,
+            producer: true,
+            photo: true
+          }
+        })
+      : [];
+    const wineMap = new Map(winesList.map(w => [w.id, w]));
+
+    const movements = rawMovements.map(m => ({
+      ...m,
+      wine: wineMap.get(m.wineId) || {
+        id: m.wineId,
+        name: 'Vino eliminato',
+        vintage: '',
+        producer: '',
+        photo: null
+      }
+    }));
 
     const total = await prisma.movement.count({ where: dateFilter });
 
