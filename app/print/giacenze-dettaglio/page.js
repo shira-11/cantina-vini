@@ -268,27 +268,56 @@ export default function PrintGiacenzeDettaglio() {
               {showOnlyDisp ? '⚡ Compatta (Solo Disp.)' : '📊 Completa (Disp+Usato)'}
             </button>
 
-            {/* Tasto Solo Vini Disponibili (Nascondi righe vuote) */}
-            <button
-              onClick={() => setHideEmptyRows(!hideEmptyRows)}
-              style={{
-                padding: '8px 12px',
-                fontSize: '13px',
-                fontWeight: 'bold',
-                background: hideEmptyRows ? '#10b981' : '#334155',
-                color: 'white',
-                border: hideEmptyRows ? '2px solid #6ee7b7' : '1px solid #64748b',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-              }}
-              title="Mostra solo i vini/annate attualmente disponibili (> 0 bottiglie) nelle cantine selezionate"
-            >
-              {hideEmptyRows ? '✅ Solo Disponibili' : '📋 Anche Vuote (0)'}
-            </button>
+            {/* Scelta Righe: Solo Disponibili vs Tutte le Annate (anche a 0) */}
+            <div style={{
+              display: 'inline-flex',
+              background: '#1e293b',
+              borderRadius: '8px',
+              padding: '3px',
+              border: '1px solid #475569',
+              gap: '3px'
+            }}>
+              <button
+                onClick={() => setHideEmptyRows(true)}
+                style={{
+                  padding: '6px 11px',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  background: hideEmptyRows ? '#10b981' : 'transparent',
+                  color: hideEmptyRows ? 'white' : '#cbd5e1',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  transition: 'all 0.15s'
+                }}
+                title="Mostra solo i vini e le annate attualmente disponibili (> 0 bottiglie)"
+              >
+                ✅ Solo Disponibili
+              </button>
+              <button
+                onClick={() => setHideEmptyRows(false)}
+                style={{
+                  padding: '6px 11px',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  background: !hideEmptyRows ? '#f59e0b' : 'transparent',
+                  color: !hideEmptyRows ? 'white' : '#cbd5e1',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  transition: 'all 0.15s'
+                }}
+                title="Mostra tutte le annate dei vini selezionati, incluse le righe vuote (a 0)"
+              >
+                📋 Tutte le Annate (anche a 0)
+              </button>
+            </div>
 
             {/* Tasto Nascondi Cantine senza Giacenza */}
             <button
@@ -307,9 +336,9 @@ export default function PrintGiacenzeDettaglio() {
                 gap: '6px',
                 boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
               }}
-              title="Nascondi colonne delle cantine che non hanno movimentazioni"
+              title="Nascondi le colonne delle cantine che non hanno bottiglie disponibili"
             >
-              {hideEmptyLocations ? '🧹 Solo Cantine Attive' : '👁️ Mostra Tutte'}
+              {hideEmptyLocations ? '🧹 Solo Cantine Piene' : '🏛️ Tutte le Cantine'}
             </button>
 
             <button onClick={() => {
