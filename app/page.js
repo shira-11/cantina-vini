@@ -201,21 +201,39 @@ export default function Home() {
 
     let posX = 0;
     let posY = 0;
+    const POPUP_W = 240;
+    const POPUP_H = 316;
+    const MARGIN = 12;
 
     if (e && e.currentTarget) {
       const rect = e.currentTarget.getBoundingClientRect();
-      posY = rect.bottom + 12;
-      posX = Math.max(10, rect.left + 30);
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
 
-      if (typeof window !== 'undefined' && posX + 250 > window.innerWidth) {
-        posX = Math.max(10, window.innerWidth - 260);
+      posX = Math.max(10, rect.left + 30);
+      if (posX + POPUP_W > winW - 10) {
+        posX = Math.max(10, winW - POPUP_W - 10);
+      }
+
+      // Open below the row if there is enough room; otherwise automatically flip above the row
+      if (rect.bottom + MARGIN + POPUP_H <= winH - 10) {
+        posY = rect.bottom + MARGIN;
+      } else {
+        posY = rect.top - POPUP_H - MARGIN;
+        // Safety clamp inside viewport for very short windows
+        if (posY < 10) {
+          posY = Math.max(10, winH - POPUP_H - 10);
+        }
       }
     } else if (e) {
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
       posX = e.clientX + 30;
-      posY = e.clientY + 25;
+      posY = e.clientY + 25 + POPUP_H <= winH - 10
+        ? e.clientY + 25
+        : Math.max(10, e.clientY - POPUP_H - 15);
     }
 
-    setMousePos({ x: posX || 200, y: posY || 200 });
+    setMousePos({ x: posX || 200, y: posY || 10 });
     setHoveredPhoto(photoUrl);
 
     // Automatically trigger hide timer based on photoPreviewSeconds from settings
@@ -2227,7 +2245,7 @@ export default function Home() {
           }}
           style={{
             position: 'fixed',
-            top: Math.max(10, mousePos.y),
+            top: Math.max(10, Math.min((typeof window !== 'undefined' ? window.innerHeight : 800) - 326, mousePos.y)),
             left: Math.min((typeof window !== 'undefined' ? window.innerWidth : 1200) - 250, Math.max(10, mousePos.x)),
             zIndex: 9999,
             cursor: 'pointer',
@@ -2236,11 +2254,16 @@ export default function Home() {
             borderRadius: '12px',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.4), 0 8px 10px -6px rgba(0,0,0,0.3)',
             border: '2px solid #8b5cf6',
-            maxWidth: '240px'
+            width: '236px',
+            height: '312px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxSizing: 'border-box'
           }}
           title="Clicca per chiudere subito"
         >
-          <img src={hoveredPhoto} alt="Anteprima bottiglia" style={{ maxWidth: '220px', maxHeight: '300px', width: 'auto', height: 'auto', borderRadius: '8px', display: 'block', objectFit: 'contain', margin: '0 auto' }} />
+          <img src={hoveredPhoto} alt="Anteprima bottiglia" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', borderRadius: '8px', display: 'block', objectFit: 'contain' }} />
         </div>
       )}
 
