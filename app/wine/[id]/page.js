@@ -1372,8 +1372,8 @@ export default function WineDetail({ params }) {
                     {(wine.photo || wine.photoBack) && (
                       <div className="wine-preview-popover">
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
-                          {wine.photo && <img src={wine.photo} alt="Fronte" style={{ width: '180px', height: 'auto', borderRadius: '4px', display: 'block' }} />}
-                          {wine.photoBack && <img src={wine.photoBack} alt="Retro" style={{ width: '180px', height: 'auto', borderRadius: '4px', display: 'block' }} />}
+                          {wine.photo && <img src={wine.photo} alt="Fronte" style={{ width: '180px', height: '240px', objectFit: 'contain', backgroundColor: '#ffffff', borderRadius: '4px', display: 'block' }} />}
+                          {wine.photoBack && <img src={wine.photoBack} alt="Retro" style={{ width: '180px', height: '240px', objectFit: 'contain', backgroundColor: '#ffffff', borderRadius: '4px', display: 'block' }} />}
                         </div>
                       </div>
                     )}
@@ -2544,11 +2544,11 @@ export default function WineDetail({ params }) {
               <div className="panel" style={{ width: '100%', boxSizing: 'border-box' }}>
                 <h3 style={{ marginBottom: '1rem', fontSize: '1rem' }}>Foto Fronte</h3>
                 {wine.photo ? (
-                  <div style={{ position: 'relative' }}>
+                  <div style={{ position: 'relative', width: '100%', aspectRatio: '3 / 4', maxHeight: '460px', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #f1f5f9' }}>
                     <img
                       src={wine.photo}
                       alt="Fronte"
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer', borderRadius: 'var(--radius-md)' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', cursor: 'pointer', display: 'block' }}
                       onClick={() => {
                         setFullscreenImages([wine.photo, wine.photoBack].filter(Boolean));
                         setFullscreenIndex(0);
@@ -2585,11 +2585,11 @@ export default function WineDetail({ params }) {
               <div className="panel" style={{ width: '100%', boxSizing: 'border-box' }}>
                 <h3 style={{ marginBottom: '1rem', fontSize: '1rem' }}>Foto Retro</h3>
                 {wine.photoBack ? (
-                  <div style={{ position: 'relative' }}>
+                  <div style={{ position: 'relative', width: '100%', aspectRatio: '3 / 4', maxHeight: '460px', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #f1f5f9' }}>
                     <img
                       src={wine.photoBack}
                       alt="Retro"
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer', borderRadius: 'var(--radius-md)' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', cursor: 'pointer', display: 'block' }}
                       onClick={() => {
                         setFullscreenImages([wine.photo, wine.photoBack].filter(Boolean));
                         setFullscreenIndex(wine.photo ? 1 : 0);
