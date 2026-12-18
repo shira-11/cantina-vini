@@ -1281,6 +1281,22 @@ export default function Home() {
             </div>
           )}
 
+          {canViewFilter('location') && (
+            <div className="filter-group">
+              <label style={filters.location ? { color: '#047857', fontWeight: 'bold' } : {}}>
+                {filters.location ? '🟢 ' : ''}Cantina Fisica
+              </label>
+              <select
+                value={filters.location}
+                onChange={e => setFilters({ ...filters, location: e.target.value })}
+                style={filters.location ? { backgroundColor: '#ecfdf5', borderColor: '#10b981', color: '#047857', fontWeight: 'bold', boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)' } : {}}
+              >
+                <option value="">Tutte</option>
+                {availableLocations.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+          )}
+
           {canViewFilter('producerCellar') && (
             <div className="filter-group">
               <label style={filters.producerCellar ? { color: '#047857', fontWeight: 'bold' } : {}}>
@@ -1341,22 +1357,6 @@ export default function Home() {
               >
                 <option value="">Tutte</option>
                 {uniqueCategories.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-          )}
-
-          {canViewFilter('location') && (
-            <div className="filter-group">
-              <label style={filters.location ? { color: '#047857', fontWeight: 'bold' } : {}}>
-                {filters.location ? '🟢 ' : ''}Cantina Fisica
-              </label>
-              <select
-                value={filters.location}
-                onChange={e => setFilters({ ...filters, location: e.target.value })}
-                style={filters.location ? { backgroundColor: '#ecfdf5', borderColor: '#10b981', color: '#047857', fontWeight: 'bold', boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)' } : {}}
-              >
-                <option value="">Tutte</option>
-                {availableLocations.map(l => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
           )}
