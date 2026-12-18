@@ -59,6 +59,8 @@ export default function WineDetail({ params }) {
   const [selectedLocationFilter, setSelectedLocationFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [aiScanning, setAiScanning] = useState(false);
+  const [aiDuplicates, setAiDuplicates] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
   const [savingProgress, setSavingProgress] = useState(null);
   const [fullscreenImages, setFullscreenImages] = useState([]);
@@ -617,50 +619,96 @@ export default function WineDetail({ params }) {
     });
   };
 
-  const processAiFileScan = async (file) => {
-    setUploading(true);
-    customAlert('🔍 Lettura ed analisi etichetta in corso...');
-    try {
-      const compressedFile = await compressImage(file);
+  const applyAiFieldsToForm = (ocrData, overwriteExisting = false) => {
+    const f = ocrData?.fields;
+    if (!f) return;
+    const pCellar = f.producerCellar || f.producer || '';
+    const pProd = f.producer || f.producerCellar || '';
+    const alcVal = f.alcoholContent ?? f.alcohol ?? '';
 
+    const pick = (prevVal, newVal) => {
+      if (newVal === null || newVal === undefined || newVal === '') return prevVal;
+      return overwriteExisting ? newVal : (prevVal ? prevVal : newVal);
+    };
+
+    setWine(prev => ({
+      ...prev,
+      name: pick(prev.name, f.name),
+      vintage: pick(prev.vintage, f.vintage),
+      country: pick(prev.country, f.country),
+      region: pick(prev.region, f.region),
+      producerCellar: pick(prev.producerCellar, pCellar),
+      producer: pick(prev.producer, pProd),
+      classification: pick(prev.classification, f.classification),
+      category: pick(prev.category, f.category),
+      type: pick(prev.type, f.type),
+      alcoholContent: pick(prev.alcoholContent, alcVal),
+      tempMin: pick(prev.tempMin, f.tempMin),
+      tempMax: pick(prev.tempMax, f.tempMax),
+      bottleType: pick(prev.bottleType, f.bottleType),
+      grapeVarieties: (overwriteExisting || !prev.grapeVarieties || prev.grapeVarieties.length === 0)
+        ? (f.grapeVarieties && f.grapeVarieties.length > 0 ? f.grapeVarieties : prev.grapeVarieties)
+        : prev.grapeVarieties,
+      notes: pick(prev.notes, f.notes)
+    }));
+
+    if (Array.isArray(ocrData.duplicates) && ocrData.duplicates.length > 0) {
+      setAiDuplicates(ocrData.duplicates);
+    } else {
+      setAiDuplicates([]);
+    }
+  };
+
+  const runAiScanOnFile = async (compressedFile, overwriteExisting = false) => {
+    setAiScanning(true);
+    setAiDuplicates([]);
+    customAlert('✨ Lettura etichetta e ricerca scheda tecnica su Internet in corso...');
+    try {
       const ocrFormData = new FormData();
       ocrFormData.append('file', compressedFile);
       const ocrRes = await fetch('/api/ocr', {
         method: 'POST',
         body: ocrFormData
       });
-
       const ocrData = await ocrRes.json();
       if (ocrRes.ok && ocrData.fields) {
-        const f = ocrData.fields;
-        const pCellar = f.producerCellar || '';
-        const pProd = f.producer || '';
-        setWine(prev => ({
-          ...prev,
-          name: f.name || prev.name,
-          vintage: f.vintage || prev.vintage,
-          country: f.country || prev.country,
-          region: f.region || prev.region,
-          producerCellar: pCellar || prev.producerCellar,
-          producer: pProd || prev.producer,
-          classification: f.classification || prev.classification,
-          category: f.category || prev.category,
-          type: f.type || prev.type,
-          alcohol: f.alcohol || prev.alcohol,
-          tempMin: f.tempMin || prev.tempMin,
-          tempMax: f.tempMax || prev.tempMax,
-          grapeVarieties: (f.grapeVarieties && f.grapeVarieties.length > 0) ? f.grapeVarieties : prev.grapeVarieties,
-          notes: f.notes || prev.notes
-        }));
-
-        if (ocrData.isUnclear && (!f.name && !f.vintage)) {
-          if (ocrData.warning) customAlert(ocrData.warning);
-        } else {
-          customAlert('✨ Dettagli vino estratti e compilati con successo dall\'etichetta! Seleziona la Cantina Fisica.');
-        }
+        applyAiFieldsToForm(ocrData, overwriteExisting);
+        const dupMsg = ocrData.duplicates?.some(d => d.exactMatch)
+          ? ' ⚠️ Attenzione: vino già presente in cantina!'
+          : '';
+        customAlert(`✨ Scheda compilata automaticamente${ocrData.meta?.webEnriched ? ' con dati da Internet' : ''}!${dupMsg}`);
       } else {
-        customAlert('⚠️ Impossibile leggere l\'etichetta. Ti consigliamo di inquadrare l\'etichetta più da vicino o compilare i dati a mano.');
+        customAlert(ocrData?.warning || ocrData?.error || '⚠️ Impossibile leggere chiaramente l\'etichetta. Prova con una foto più nitida.');
       }
+    } catch (err) {
+      console.error('AI Scan Error:', err);
+      customAlert('⚠️ Errore durante la lettura automatica dell\'etichetta.');
+    } finally {
+      setAiScanning(false);
+    }
+  };
+
+  const runAiFromExistingPhoto = async () => {
+    if (!wine?.photo || aiScanning) return;
+    setAiScanning(true);
+    try {
+      const res = await fetch(wine.photo);
+      const blob = await res.blob();
+      const file = new File([blob], 'front_photo.jpg', { type: blob.type || 'image/jpeg' });
+      const compressedFile = await compressImage(file);
+      await runAiScanOnFile(compressedFile, unwrappedParams?.id === 'new');
+    } catch (err) {
+      console.error('AI Existing Photo Error:', err);
+      customAlert('⚠️ Impossibile analizzare la foto corrente.');
+      setAiScanning(false);
+    }
+  };
+
+  const processAiFileScan = async (file) => {
+    setUploading(true);
+    try {
+      const compressedFile = await compressImage(file);
+      await runAiScanOnFile(compressedFile, true);
     } catch (err) {
       console.error("AI Scan Error:", err);
       customAlert('⚠️ Errore durante la lettura dell\'etichetta.');
@@ -703,13 +751,16 @@ export default function WineDetail({ params }) {
       const compressedFile = await compressImage(file);
       const localBlobUrl = URL.createObjectURL(compressedFile);
 
-      // Mostra subito l'anteprima foto all'utente ed apri il crop modal!
+      // Mostra subito l'anteprima foto all'utente (su Nuovo Vino Foto Fronte non blocchiamo con il crop modal così parte subito la compilazione IA!)
       if (type === 'front') {
         setWine(prev => ({ ...prev, photo: localBlobUrl }));
       } else {
         setWine(prev => ({ ...prev, photoBack: localBlobUrl }));
       }
-      setCropModal({ isOpen: true, photoUrl: localBlobUrl, type });
+      const isNewFrontUpload = unwrappedParams?.id === 'new' && type === 'front';
+      if (!isNewFrontUpload) {
+        setCropModal({ isOpen: true, photoUrl: localBlobUrl, type });
+      }
 
       const formData = new FormData();
       formData.append('file', compressedFile);
@@ -728,46 +779,13 @@ export default function WineDetail({ params }) {
         } else {
           setWine(prev => ({ ...prev, photoBack: data.url }));
         }
-        setCropModal({ isOpen: true, photoUrl: data.url, type });
+        if (!isNewFrontUpload) {
+          setCropModal({ isOpen: true, photoUrl: data.url, type });
+        }
 
-        // Lettura ed estrazione automatica informazioni dall'etichetta SOLO nella pagina Nuovo Vino!
-        if (unwrappedParams?.id === 'new') {
-          customAlert('🔍 Lettura ed analisi etichetta in corso...');
-          try {
-            const ocrFormData = new FormData();
-            ocrFormData.append('file', compressedFile);
-            const ocrRes = await fetch('/api/ocr', {
-              method: 'POST',
-              body: ocrFormData
-            });
-            const ocrData = await ocrRes.json();
-            if (ocrRes.ok && ocrData.fields) {
-              const f = ocrData.fields;
-              const pCellar = f.producerCellar || '';
-              const pProd = f.producer || '';
-              setWine(prev => ({
-                ...prev,
-                name: prev.name ? prev.name : (f.name || prev.name),
-                vintage: prev.vintage ? prev.vintage : (f.vintage || prev.vintage),
-                country: prev.country ? prev.country : (f.country || prev.country),
-                region: prev.region ? prev.region : (f.region || prev.region),
-                producerCellar: prev.producerCellar ? prev.producerCellar : (pCellar || prev.producerCellar),
-                producer: prev.producer ? prev.producer : (pProd || prev.producer),
-                classification: prev.classification ? prev.classification : (f.classification || prev.classification),
-                category: prev.category ? prev.category : (f.category || prev.category),
-                type: prev.type ? prev.type : (f.type || prev.type),
-                alcohol: prev.alcohol ? prev.alcohol : (f.alcohol || prev.alcohol),
-                tempMin: prev.tempMin ? prev.tempMin : (f.tempMin || prev.tempMin),
-                tempMax: prev.tempMax ? prev.tempMax : (f.tempMax || prev.tempMax),
-                grapeVarieties: (prev.grapeVarieties && prev.grapeVarieties.length > 0) ? prev.grapeVarieties : (f.grapeVarieties || prev.grapeVarieties),
-                notes: prev.notes ? prev.notes : (f.notes || '')
-                // N.B.: La Cantina Fisica NON viene mai toccata ed è lasciata alla scelta dell'utente!
-              }));
-              customAlert('✨ Dettagli vino compilati automaticamente dall\'etichetta! Seleziona la Cantina Fisica.');
-            }
-          } catch (ocrErr) {
-            console.warn("OCR auto-fill warning:", ocrErr);
-          }
+        // Lettura ed estrazione automatica completa con IA + ricerca Internet quando si carica la Foto Fronte su Nuovo Vino!
+        if (isNewFrontUpload) {
+          await runAiScanOnFile(compressedFile, false);
         }
       } else if (data.error) {
         customAlert('Errore caricamento: ' + data.error);
@@ -2175,7 +2193,7 @@ export default function WineDetail({ params }) {
                           <div>
                             <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 'bold', color: '#1e3a8a' }}>Compilazione Automatica Scheda con IA</h3>
                             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.9rem', color: '#1e40af' }}>
-                              Scatta o carica una foto dell'etichetta per compilare la scheda. La foto usata per la lettura <strong>non viene salvata</strong> e viene eliminata subito.
+                              Carica direttamente la <strong>Foto Fronte</strong> a destra per salvare la foto e compilare automaticamente tutta la scheda cercando su Internet, oppure usa i tasti qui sotto solo per leggere l'etichetta senza salvare la foto.
                             </p>
                           </div>
                         </div>
@@ -2192,6 +2210,39 @@ export default function WineDetail({ params }) {
                             <ImageIcon size={18} /> 🖼️ Carica Foto dalla Galleria
                             <input type="file" accept="image/*" onChange={handleAiLabelScan} style={{ display: 'none' }} disabled={uploading} />
                           </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {aiScanning && (
+                      <div style={{ background: '#eff6ff', border: '1px solid #3b82f6', borderRadius: '10px', padding: '0.9rem 1rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#1e3a8a', fontWeight: 600 }}>
+                        <Sparkles size={20} style={{ color: '#2563eb', flexShrink: 0 }} />
+                        <span>Lettura etichetta con Gemini AI e ricerca scheda tecnica su Internet in corso... (3–5 secondi)</span>
+                      </div>
+                    )}
+
+                    {aiDuplicates.length > 0 && (
+                      <div style={{ background: '#fffbeb', border: '2px solid #f59e0b', borderRadius: '10px', padding: '0.9rem 1rem', marginBottom: '1.25rem', color: '#92400e' }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '0.4rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span>⚠️ Attenzione: trovati vini simili o uguali già presenti in cantina!</span>
+                          <button type="button" onClick={() => setAiDuplicates([])} style={{ background: 'transparent', border: 'none', color: '#92400e', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.9rem' }}>
+                          {aiDuplicates.map(d => (
+                            <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', background: 'white', padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #fde68a' }}>
+                              <span>
+                                <strong>{d.name}</strong> {d.vintage ? `(${d.vintage})` : ''} {d.bottleType ? `— ${d.bottleType}` : ''}
+                                {d.exactMatch && <span style={{ marginLeft: '6px', background: '#ef4444', color: 'white', padding: '1px 6px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold' }}>STESSA ANNATA</span>}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => router.push(`/wine/${d.id}`)}
+                                style={{ background: '#f59e0b', color: 'white', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.8rem', whiteSpace: 'nowrap' }}
+                              >
+                                Apri scheda →
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -2573,12 +2624,40 @@ export default function WineDetail({ params }) {
                     {uploading ? '...' : <Camera size={20} />}
                   </button>
                   <div style={{ position: 'relative', flex: 1 }}>
-                    <input type="file" accept="image/*" onChange={(e) => handleUpload(e, 'front')} style={{ position: 'absolute', opacity: 0, width: '100%', height: '100%', cursor: 'pointer', zIndex: 2 }} disabled={uploading} />
-                    <button className="btn" style={{ width: '100%', border: '1px solid var(--border-color)', justifyContent: 'center', padding: '0.6rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 500 }} disabled={uploading} title="Scegli dalla galleria">
+                    <input type="file" accept="image/*" onChange={(e) => handleUpload(e, 'front')} style={{ position: 'absolute', opacity: 0, width: '100%', height: '100%', cursor: 'pointer', zIndex: 2 }} disabled={uploading || aiScanning} />
+                    <button className="btn" style={{ width: '100%', border: '1px solid var(--border-color)', justifyContent: 'center', padding: '0.6rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 500 }} disabled={uploading || aiScanning} title="Scegli dalla galleria">
                       {uploading ? '...' : <ImageIcon size={20} />}
                     </button>
                   </div>
                 </div>
+                {wine.photo && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={runAiFromExistingPhoto}
+                    disabled={aiScanning || uploading}
+                    style={{
+                      marginTop: '0.6rem',
+                      width: '100%',
+                      background: aiScanning ? '#93c5fd' : 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                      color: 'white',
+                      border: 'none',
+                      padding: '0.6rem 0.75rem',
+                      borderRadius: '8px',
+                      fontWeight: 'bold',
+                      fontSize: '0.88rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.45rem',
+                      cursor: aiScanning ? 'wait' : 'pointer'
+                    }}
+                    title="Legge l'etichetta da questa foto e compila automaticamente la scheda cercando su Internet"
+                  >
+                    <Sparkles size={16} />
+                    {aiScanning ? 'Compilazione IA in corso...' : '✨ Compila Scheda con IA da questa Foto'}
+                  </button>
+                )}
               </div>
 
               {/* Back Photo */}
