@@ -208,6 +208,7 @@ body {
 /* Main Content */
 .main-content {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -216,15 +217,18 @@ body {
 .header {
   min-height: 64px;
   height: auto;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   background-color: var(--surface-color);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 0.85rem;
+  padding: 0.5rem 1rem;
   position: relative;
   z-index: 1000;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .header-left {

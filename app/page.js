@@ -93,7 +93,27 @@ export default function Home() {
   const [isGlobalLogOpen, setIsGlobalLogOpen] = useState(false);
   const [showPdfMenu, setShowPdfMenu] = useState(false);
   const pdfMenuRef = useRef(null);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const userMenuRef = useRef(null);
   const [showHelp, setShowHelp] = useState(false);
+
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const handleOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setShowUserMenu(false);
+      }
+    };
+    const handleEsc = (e) => { if (e.key === 'Escape') setShowUserMenu(false); };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [showUserMenu]);
 
   useEffect(() => {
     if (!showPdfMenu) return;
@@ -2020,71 +2040,135 @@ export default function Home() {
                     <button
                       onClick={() => router.push('/login')}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: '#3b82f6', color: 'white', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem' }}
-                      title="Effettua il Login con nome utente Adriano"
+                      title="Effettua il Login"
                     >
                       <User size={16} /> Accedi (Login)
                     </button>
                   ) : (
-                    <div className="user-profile-btn" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', padding: '0.3rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-                      <User size={16} color="#64748b" />
-                      <span style={{ fontSize: '0.85rem', fontWeight: '600', color: '#1e293b' }}>
-                        {currentUser.username}
-                      </span>
+                    <div ref={userMenuRef} style={{ position: 'relative' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowUserMenu(prev => !prev);
+                        }}
+                        className="user-profile-btn"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                          backgroundColor: showUserMenu ? '#eff6ff' : '#f1f5f9',
+                          padding: '0.38rem 0.7rem',
+                          borderRadius: '8px',
+                          border: showUserMenu ? '1px solid #3b82f6' : '1px solid #cbd5e1',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap'
+                        }}
+                        title="Apri menu strumenti, Sommelier IA, Mappa e Admin"
+                      >
+                        <User size={16} color="#475569" />
+                        <span style={{ fontSize: '0.86rem', fontWeight: '700', color: '#1e293b' }}>
+                          {currentUser.username}
+                        </span>
+                        <ChevronDown size={15} color="#64748b" style={{ transform: showUserMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+                      </button>
+
+                      {showUserMenu && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 8px)',
+                            left: 0,
+                            background: 'white',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '12px',
+                            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.22)',
+                            zIndex: 9999,
+                            minWidth: '255px',
+                            overflow: 'hidden',
+                            display: 'flex',
+                            flexDirection: 'column',
+                          }}
+                        >
+                          <div style={{ padding: '8px 14px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', background: '#f8fafc', color: '#64748b', borderBottom: '1px solid #f1f5f9' }}>
+                            Strumenti Cantina
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => { setShowUserMenu(false); setShowSommelier(true); }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: 'white', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 600, color: '#5b21b6', borderBottom: '1px solid #f1f5f9' }}
+                            onMouseEnter={e => e.currentTarget.style.backgroundColor = '#faf5ff'}
+                            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
+                          >
+                            <Sparkles size={18} color="#7c3aed" /> Sommelier IA (Cosa apro?)
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => { setShowUserMenu(false); router.push('/racks'); }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: 'white', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 600, color: '#0f766e', borderBottom: '1px solid #f1f5f9' }}
+                            onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f0fdfa'}
+                            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
+                          >
+                            <LayoutGrid size={18} color="#0d9488" /> Mappa Scaffali & Buche 2D
+                          </button>
+
+                          {currentUser?.role === 'admin' && (
+                            <>
+                              <div style={{ padding: '7px 14px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', background: '#f8fafc', color: '#64748b', borderBottom: '1px solid #f1f5f9' }}>
+                                Amministrazione
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => { setShowUserMenu(false); router.push('/admin/stats'); }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: 'white', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 600, color: '#1e293b', borderBottom: '1px solid #f1f5f9' }}
+                                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                                onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
+                              >
+                                <BarChart3 size={18} color="#7c3aed" /> Statistiche & Valore Cantina
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => { setShowUserMenu(false); router.push('/admin/users'); }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: 'white', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 600, color: '#1e293b', borderBottom: '1px solid #f1f5f9' }}
+                                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                                onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
+                              >
+                                <Shield size={18} color="#0284c7" /> Gestione Utenti e Accessi
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => { setShowUserMenu(false); router.push('/admin/settings'); }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: 'white', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 600, color: '#1e293b', borderBottom: '1px solid #f1f5f9' }}
+                                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                                onMouseLeave={e => e.currentTarget.style.backgroundColor = 'white'}
+                              >
+                                <Settings size={18} color="#0284c7" /> Impostazioni, Excel & Backup
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setShowUserMenu(false);
+                              await fetch('/api/auth/logout', { method: 'POST' });
+                              window.location.href = '/login';
+                            }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '11px 14px', border: 'none', background: '#fff5f5', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem', fontWeight: 700, color: '#dc2626' }}
+                            onMouseEnter={e => e.currentTarget.style.backgroundColor = '#fee2e2'}
+                            onMouseLeave={e => e.currentTarget.style.backgroundColor = '#fff5f5'}
+                          >
+                            <LogOut size={18} color="#dc2626" /> Esci dal gestionale
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
-
-                  {/* Pulsante Sommelier IA: Cosa apro stasera? */}
-                  <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
-                  <div
-                    className="toolbar-icon"
-                    onClick={() => setShowSommelier(true)}
-                    title="Sommelier IA — Cosa apro stasera?"
-                    style={{ background: '#f5f3ff', borderRadius: '8px', padding: '4px 6px' }}
-                  >
-                    <Sparkles size={22} color="#7c3aed" />
-                  </div>
-
-                  {/* Pulsante Mappa Visiva Scaffali & Buche 2D */}
-                  <div
-                    className="toolbar-icon"
-                    onClick={() => router.push('/racks')}
-                    title="Mappa Scaffali & Buche 2D"
-                  >
-                    <LayoutGrid size={22} color="#0d9488" />
-                  </div>
-
-                  {currentUser?.role === 'admin' && (
-                    <>
-                      <div
-                        className="toolbar-icon"
-                        onClick={() => router.push('/admin/stats')}
-                        title="Statistiche & Valore Cantina (Admin)"
-                      >
-                        <BarChart3 size={24} color="#7c3aed" />
-                      </div>
-                      <div
-                        className="toolbar-icon"
-                        onClick={() => router.push('/admin/users')}
-                        title="Gestione Utenti e Accessi"
-                      >
-                        <Shield size={24} color="#0284c7" />
-                      </div>
-                      <div
-                        className="toolbar-icon"
-                        onClick={() => router.push('/admin/settings')}
-                        title="Impostazioni, Import/Export Excel e Backup"
-                      >
-                        <Settings size={24} color="#0284c7" />
-                      </div>
-                    </>
-                  )}
-
-                  <div className="toolbar-icon" style={{ marginLeft: '0.25rem' }} title="Esci dal gestionale" onClick={async () => {
-                    await fetch('/api/auth/logout', { method: 'POST' });
-                    window.location.href = '/login';
-                  }}>
-                    <LogOut size={20} color="#ef4444" />
-                  </div>
                 </>
               )}
 
