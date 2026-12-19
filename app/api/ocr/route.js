@@ -152,6 +152,8 @@ function normalizeFields(raw) {
   const alc = parseNumber(raw.alcoholContent ?? raw.alcohol);
   const tMin = parseNumber(raw.tempMin);
   const tMax = parseNumber(raw.tempMax);
+  const dFrom = parseNumber(raw.drinkFrom);
+  const dTo = parseNumber(raw.drinkTo);
 
   let vintage = String(raw.vintage || '').trim();
   const vMatch = vintage.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
@@ -171,6 +173,8 @@ function normalizeFields(raw) {
     alcohol: alc,
     tempMin: tMin,
     tempMax: tMax,
+    drinkFrom: dFrom >= 1980 && dFrom <= 2100 ? Math.round(dFrom) : '',
+    drinkTo: dTo >= 1980 && dTo <= 2100 ? Math.round(dTo) : '',
     bottleType: normalizeBottleType(raw.bottleType),
     grapeVarieties: normalizeGrapeVarieties(raw.grapeVarieties),
     notes: String(raw.notes || '').trim(),
@@ -320,6 +324,7 @@ REGOLE RIGIDE PER I VALORI:
 - "type": SCEGLI ESCLUSIVAMENTE uno tra: "Secco", "Semi secco", "Dolce", "Frizzante". (Nota: i vini tedeschi Trocken/GG/Brut/Extra Brut sono "Secco"; Kabinett/Feinherb sono "Semi secco"; Spätlese/Auslese/Passito/Sauternes sono "Dolce").
 - "alcoholContent": Numero decimale della gradazione alcolica (es. 13.5, 12.5, 8.5). Se non stampato sul fronte, usa il valore reale noto per quel vino/tipologia.
 - "tempMin" e "tempMax": Temperature di servizio ideali in °C (numeri interi, es. 16 e 18 per un Barolo, 8 e 10 per un Riesling, 6 e 8 per uno Champagne).
+- "drinkFrom" e "drinkTo": Finestra di beva ideale (anni a 4 cifre, es. 2026 e 2036 per un grande Barolo 2020, o 2025 e 2029 per un bianco fresco 2024).
 - "bottleType": SCEGLI tra "Normale 0.75", "1,5 L" (se bottiglia Magnum evidente), "0,375 L", "3 L". Di default "Normale 0.75".
 - "grapeVarieties": Array di oggetti [{"name": "Nome Vitigno", "percentage": numero_o_null}] con l'uvaggio reale del vino (es. [{"name": "Nebbiolo", "percentage": 100}] o [{"name": "Cabernet Sauvignon", "percentage": 85}, {"name": "Cabernet Franc", "percentage": 15}]).
 - "notes": Descrizione elegante in italiano (2-3 frasi) con profilo aromatico, gusto, stile e abbinamenti gastronomici consigliati.

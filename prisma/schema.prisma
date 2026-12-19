@@ -28,6 +28,8 @@ model Wine {
   alcoholContent  Float?
   tempMin         Float?
   tempMax         Float?
+  drinkFrom       Int?
+  drinkTo         Int?
   bottleType      String?
   notes           String?
   photo           String?
@@ -38,6 +40,7 @@ model Wine {
   movements       Movement[]
   archivedPhotos  WinePhoto[]
   inventoryItems  InventoryItem[]
+  rackSlotItems   RackSlotItem[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -62,6 +65,7 @@ model Location {
 
   movements Movement[]
   inventoryItems InventoryItem[]
+  racks     CellarRack[]
 }
 
 model Movement {
@@ -78,6 +82,8 @@ model Movement {
   price         Float?
   tempPrice     Float?   // Prezzo provvisorio
   notes         String?  // Nota per il movimento
+  rating        Int?     // Voto degustazione 1-5 stelle
+  tastingStatus String?  // "Perfetto ora" | "Ancora giovane" | "Da bere subito"
   user          String?  // Utente che ha effettuato il movimento
   
   wineId        Int
@@ -166,4 +172,31 @@ model InventoryItem {
 
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
+}
+
+model CellarRack {
+  id              Int            @id @default(autoincrement())
+  name            String
+  locationId      Int
+  location        Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  rows            Int            @default(5)
+  cols            Int            @default(6)
+  capacityPerSlot Int            @default(3)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  items           RackSlotItem[]
+}
+
+model RackSlotItem {
+  id        Int        @id @default(autoincrement())
+  rackId    Int
+  rack      CellarRack @relation(fields: [rackId], references: [id], onDelete: Cascade)
+  row       Int
+  col       Int
+  wineId    Int
+  wine      Wine       @relation(fields: [wineId], references: [id], onDelete: Cascade)
+  quantity  Int        @default(1)
+  depthNote String?    // es. "Davanti", "Centro", "Fondo"
+  createdAt DateTime   @default(now())
 }

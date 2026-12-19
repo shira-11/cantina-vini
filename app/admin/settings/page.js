@@ -5,7 +5,8 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Settings, ArrowLeft, Check, X, Save, Shield, Eye, Search, Image as ImageIcon, Clock, Lock, Sliders, Users, Building2, Plus, Edit2, Trash2, RotateCcw, FileText, List, FileSpreadsheet, History, CheckSquare, QrCode } from 'lucide-react';
+import { Settings, ArrowLeft, Check, X, Save, Shield, Eye, Search, Image as ImageIcon, Clock, Lock, Sliders, Users, Building2, Plus, Edit2, Trash2, RotateCcw, FileText, List, FileSpreadsheet, History, CheckSquare, QrCode, BarChart3 } from 'lucide-react';
+import AdminExcelBackupCard from '@/components/AdminExcelBackupCard';
 
 const FILTER_OPTIONS = [
   { id: 'country', label: 'Nazione' },
@@ -326,6 +327,12 @@ export default function AdminSettingsPage() {
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
             <button
+              onClick={() => router.push('/admin/stats')}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f5f3ff', border: '1px solid #a78bfa', color: '#5b21b6', padding: '0.6rem 1.1rem', borderRadius: '10px', cursor: 'pointer', fontWeight: '600', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
+            >
+              <BarChart3 size={18} /> Statistiche & Valore Cantina
+            </button>
+            <button
               onClick={() => router.push('/admin/users')}
               style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#e0e7ff', border: '1px solid #818cf8', color: '#4338ca', padding: '0.6rem 1.1rem', borderRadius: '10px', cursor: 'pointer', fontWeight: '600', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
             >
@@ -365,6 +372,10 @@ export default function AdminSettingsPage() {
           
           {/* COLUMN 1: Gestione Cantine & Impostazioni Generali */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <AdminExcelBackupCard
+              locations={locations}
+              onToast={(text, type) => setMessage({ text, type })}
+            />
             
             {/* Card: Gestione Cantine e Locazioni */}
             <div style={{ background: 'white', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 2px 4px rgba(0,0,0,0.03)' }}>

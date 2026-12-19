@@ -162,6 +162,8 @@ export async function POST(request) {
         alcoholContent: data.alcoholContent ? parseFloat(data.alcoholContent) : null,
         tempMin: data.tempMin ? parseFloat(data.tempMin) : null,
         tempMax: data.tempMax ? parseFloat(data.tempMax) : null,
+        drinkFrom: data.drinkFrom ? parseInt(data.drinkFrom, 10) : null,
+        drinkTo: data.drinkTo ? parseInt(data.drinkTo, 10) : null,
         bottleType: data.bottleType || data._initialBottleType || null,
         notes: data.notes,
         photo: data.photo,
@@ -184,6 +186,8 @@ export async function POST(request) {
                   tempPrice: m.tempPrice ? parseFloat(m.tempPrice) : null,
                   locationId: parseInt(m.locationId || m.location?.id),
                   notes: m.notes || '',
+                  rating: m.rating ? parseInt(m.rating, 10) : null,
+                  tastingStatus: m.tastingStatus || null,
                   user: m.user || currentUser || null
                 });
               });

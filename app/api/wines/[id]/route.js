@@ -166,6 +166,8 @@ export async function PUT(request, { params }) {
         tempPrice: m.tempPrice ? parseFloat(m.tempPrice) : null,
         locationId: sourceLocId,
         notes: m.notes || '',
+        rating: m.rating ? parseInt(m.rating, 10) : null,
+        tastingStatus: m.tastingStatus || null,
         user: m.user || currentUser || null
       });
 
@@ -196,7 +198,7 @@ export async function PUT(request, { params }) {
       }
     }
 
-    const fieldsToCheck = ['name', 'vintage', 'country', 'region', 'collocation', 'shelfNumber', 'producerCellar', 'producer', 'classification', 'category', 'type', 'notes', 'bottleType', 'alcoholContent', 'tempMin', 'tempMax'];
+    const fieldsToCheck = ['name', 'vintage', 'country', 'region', 'collocation', 'shelfNumber', 'producerCellar', 'producer', 'classification', 'category', 'type', 'notes', 'bottleType', 'alcoholContent', 'tempMin', 'tempMax', 'drinkFrom', 'drinkTo'];
     let hasTextualChanges = false;
     const changedFieldNames = [];
     for (const field of fieldsToCheck) {
@@ -241,7 +243,9 @@ export async function PUT(request, { params }) {
         alcoholContent: data.alcoholContent ? parseFloat(data.alcoholContent) : null,
         tempMin: data.tempMin ? parseFloat(data.tempMin) : null,
         tempMax: data.tempMax ? parseFloat(data.tempMax) : null,
-        bottleType: data._initialBottleType || null,
+        drinkFrom: data.drinkFrom !== undefined ? (data.drinkFrom ? parseInt(data.drinkFrom, 10) : null) : undefined,
+        drinkTo: data.drinkTo !== undefined ? (data.drinkTo ? parseInt(data.drinkTo, 10) : null) : undefined,
+        bottleType: data._initialBottleType || data.bottleType || null,
         notes: data.notes,
         photo: data.photo,
         photoBack: data.photoBack,
@@ -432,6 +436,7 @@ export async function DELETE(request, { params }) {
     await prisma.grapeVariety.deleteMany({ where: { wineId } });
     await prisma.winePhoto.deleteMany({ where: { wineId } });
     await prisma.inventoryItem.deleteMany({ where: { wineId } });
+    await prisma.rackSlotItem.deleteMany({ where: { wineId } });
 
     // Infine, elimina il vino dal database
     await prisma.wine.delete({

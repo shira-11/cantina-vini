@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Save, Trash, Image as ImageIcon, Edit2, List, FileText, ArrowRightLeft, Camera, Wine, Printer, RotateCw, Crop, QrCode, Plus, X, Sparkles, Search } from 'lucide-react';
+import { ArrowLeft, Save, Trash, Image as ImageIcon, Edit2, List, FileText, ArrowRightLeft, Camera, Wine, Printer, RotateCw, Crop, QrCode, Plus, X, Sparkles, Search, Star } from 'lucide-react';
 import { use } from 'react';
 import PhotoCropModal from '../../components/PhotoCropModal';
 import QRCodeModal from '@/components/QRCodeModal';
 import WebcamCameraModal from '../../../components/WebcamCameraModal';
+import { getMaturityInfo } from '@/lib/maturity';
 
 const getCountryFlag = (country) => {
   if (!country) return '';
@@ -119,7 +120,9 @@ export default function WineDetail({ params }) {
     vendor: '',
     price: '',
     tempPrice: '',
-    notes: ''
+    notes: '',
+    rating: '',
+    tastingStatus: ''
   });
   const [editingMovementId, setEditingMovementId] = useState(null);
   const [metadata, setMetadata] = useState({
@@ -262,7 +265,7 @@ export default function WineDetail({ params }) {
     // Confronta i campi principali della scheda
     const fieldsToCompare = [
       'name', 'vintage', 'country', 'region', 'position', 'producer', 'producerCellar',
-      'classification', 'category', 'type', 'alcoholContent', 'tempMin', 'tempMax',
+      'classification', 'category', 'type', 'alcoholContent', 'tempMin', 'tempMax', 'drinkFrom', 'drinkTo',
       'notes', 'photo', 'photoBack', 'bottleType', '_initialLocationName', '_initialQuantity',
       '_initialPrice', '_initialTempPrice'
     ];
@@ -342,7 +345,7 @@ export default function WineDetail({ params }) {
       const defaultWine = {
         name: '', vintage: '', country: '', region: '', collocation: '', shelfNumber: '', producerCellar: '',
         producer: '', classification: '', category: '', type: '', alcoholContent: '',
-        tempMin: '', tempMax: '', notes: '', photo: null, photoBack: null
+        tempMin: '', tempMax: '', drinkFrom: '', drinkTo: '', notes: '', photo: null, photoBack: null
       };
       setWine(defaultWine);
       setOriginalWine(defaultWine);
@@ -645,6 +648,8 @@ export default function WineDetail({ params }) {
       alcoholContent: pick(prev.alcoholContent, alcVal),
       tempMin: pick(prev.tempMin, f.tempMin),
       tempMax: pick(prev.tempMax, f.tempMax),
+      drinkFrom: pick(prev.drinkFrom, f.drinkFrom),
+      drinkTo: pick(prev.drinkTo, f.drinkTo),
       bottleType: pick(prev.bottleType, f.bottleType),
       grapeVarieties: (overwriteExisting || !prev.grapeVarieties || prev.grapeVarieties.length === 0)
         ? (f.grapeVarieties && f.grapeVarieties.length > 0 ? f.grapeVarieties : prev.grapeVarieties)
@@ -1411,6 +1416,13 @@ export default function WineDetail({ params }) {
                     <div className={`tab ${activeTab === 'movimenti' ? 'active' : ''}`} onClick={() => setActiveTab('movimenti')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <ArrowRightLeft size={16} /> Movimentazioni
                     </div>
+                    <div className={`tab ${activeTab === 'degustazioni' ? 'active' : ''}`} onClick={() => setActiveTab('degustazioni')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Star size={16} /> Degustazioni
+                      {(() => {
+                        const c = (wine.movements || []).filter(m => m.movementType === 'Uscita' && (m.rating || m.tastingStatus)).length;
+                        return c > 0 ? <span style={{ background: '#fef3c7', color: '#b45309', padding: '1px 6px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>{c}</span> : null;
+                      })()}
+                    </div>
                     <div
                       className="print-menu-container"
                       style={{ cursor: 'pointer', padding: '0.5rem' }}
@@ -1846,6 +1858,68 @@ export default function WineDetail({ params }) {
                         />
                       </div>
 
+                      {newMovement.movementType === 'Uscita' && (
+                        <>
+                          <div className="form-grid">
+                            <label>Voto Degustazione</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {[1, 2, 3, 4, 5].map(star => {
+                                const active = Number(newMovement.rating) >= star;
+                                return (
+                                  <button
+                                    key={star}
+                                    type="button"
+                                    onClick={() => setNewMovement({ ...newMovement, rating: Number(newMovement.rating) === star ? '' : star })}
+                                    style={{
+                                      background: active ? '#fef3c7' : '#f8fafc',
+                                      border: active ? '1px solid #f59e0b' : '1px solid #e2e8f0',
+                                      borderRadius: '6px',
+                                      padding: '4px 8px',
+                                      cursor: 'pointer',
+                                      fontSize: '1.05rem',
+                                      color: active ? '#d97706' : '#94a3b8'
+                                    }}
+                                    title={`${star} ${star === 1 ? 'stella' : 'stelle'}`}
+                                  >
+                                    ★
+                                  </button>
+                                );
+                              })}
+                              {newMovement.rating && <span style={{ fontSize: '0.82rem', color: '#b45309', fontWeight: 600 }}>{newMovement.rating}/5</span>}
+                              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>(opzionale)</span>
+                            </div>
+                          </div>
+                          <div className="form-grid">
+                            <label>Stato Bottiglia</label>
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              {['🟢 Perfetto ora', '🟡 Ancora giovane', '🔴 Da bere subito'].map(st => {
+                                const clean = st.replace(/^[^\s]+\s/, '');
+                                const active = newMovement.tastingStatus === clean;
+                                return (
+                                  <button
+                                    key={clean}
+                                    type="button"
+                                    onClick={() => setNewMovement({ ...newMovement, tastingStatus: active ? '' : clean })}
+                                    style={{
+                                      padding: '5px 10px',
+                                      borderRadius: '20px',
+                                      fontSize: '0.82rem',
+                                      fontWeight: active ? 700 : 500,
+                                      border: active ? '2px solid #0f172a' : '1px solid #cbd5e1',
+                                      background: active ? '#f1f5f9' : 'white',
+                                      color: '#1e293b',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {st}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      )}
+
                       <div className="form-grid" style={{ marginTop: '1.5rem' }}>
                         <label></label>
                         <div style={{ display: 'flex', gap: '0.5rem', width: 'fit-content' }}>
@@ -1962,11 +2036,13 @@ export default function WineDetail({ params }) {
                                 tempPrice: newMovement.tempPrice ? parseFloat(newMovement.tempPrice) : null,
                                 date: new Date(newMovement.date).toISOString(),
                                 notes: newMovement.notes || '',
+                                rating: newMovement.rating ? parseInt(newMovement.rating, 10) : null,
+                                tastingStatus: newMovement.tastingStatus || null,
                                 isNew: true
                               };
                               const updatedWine = { ...wine, movements: [...(wine.movements || []), movement] };
                               setWine(updatedWine);
-                              setNewMovement({ ...newMovement, movementType: '', quantity: '', reason: '', price: '', tempPrice: '', vendor: '', notes: '' });
+                              setNewMovement({ ...newMovement, movementType: '', quantity: '', reason: '', price: '', tempPrice: '', vendor: '', notes: '', rating: '', tastingStatus: '' });
 
                               // Salva automaticamente nel database!
                               handleSave(updatedWine, true, '\n📦 Movimentazione salvata con successo!\n');
@@ -2159,6 +2235,77 @@ export default function WineDetail({ params }) {
                         </button>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {activeTab === 'degustazioni' && (
+                  <div className="tab-content" style={{ marginTop: '1rem' }}>
+                    {(() => {
+                      const tastings = (wine.movements || [])
+                        .filter(m => m.movementType === 'Uscita' && (m.rating || m.tastingStatus || (m.notes && m.notes.trim() !== '' && !(m.reason || '').toLowerCase().includes('trasf'))))
+                        .sort((a, b) => new Date(b.date) - new Date(a.date));
+                      const rated = tastings.filter(t => t.rating);
+                      const avgRating = rated.length > 0 ? (rated.reduce((s, t) => s + Number(t.rating), 0) / rated.length).toFixed(1) : null;
+
+                      return (
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <div>
+                              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>📝 Diario Degustazioni ({tastings.length})</h3>
+                              <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
+                                Storico delle bottiglie stappate con voti e stato di maturazione. Per aggiungerne una, registra un&apos;Uscita in &ldquo;Movimentazioni&rdquo;.
+                              </p>
+                            </div>
+                            {avgRating && (
+                              <div style={{ background: '#fef3c7', border: '1px solid #f59e0b', padding: '0.45rem 0.85rem', borderRadius: '10px', color: '#92400e', fontWeight: 700, fontSize: '0.95rem' }}>
+                                ★ Media: {avgRating} / 5 ({rated.length} {rated.length === 1 ? 'voto' : 'voti'})
+                              </div>
+                            )}
+                          </div>
+
+                          {tastings.length === 0 ? (
+                            <div style={{ padding: '2rem', textAlign: 'center', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#64748b' }}>
+                              Nessuna degustazione registrata ancora per questa annata.<br />
+                              Quando scarichi una bottiglia (<strong>Movimentazioni → Uscita</strong>), puoi aggiungere stelle, stato bottiglia e una nota in 2 secondi!
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                              {tastings.map(t => (
+                                <div key={t.id} style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                      <strong style={{ color: '#0f172a' }}>{new Date(t.date).toLocaleDateString('it-IT')}</strong>
+                                      <span style={{ fontSize: '0.82rem', color: '#64748b' }}>· {t.location?.name || 'Cantina'} · {t.quantity} bt.</span>
+                                      {t.user && <span style={{ fontSize: '0.8rem', color: '#64748b' }}>({t.user})</span>}
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      {t.tastingStatus && (
+                                        <span style={{
+                                          fontSize: '0.78rem',
+                                          fontWeight: 700,
+                                          padding: '2px 8px',
+                                          borderRadius: '12px',
+                                          background: t.tastingStatus.includes('Perfetto') ? '#d1fae5' : t.tastingStatus.includes('giovane') ? '#fef3c7' : '#fee2e2',
+                                          color: t.tastingStatus.includes('Perfetto') ? '#047857' : t.tastingStatus.includes('giovane') ? '#b45309' : '#b91c1c'
+                                        }}>
+                                          {t.tastingStatus}
+                                        </span>
+                                      )}
+                                      {t.rating && (
+                                        <span style={{ color: '#d97706', fontWeight: 700, fontSize: '0.95rem', letterSpacing: '1px' }}>
+                                          {'★'.repeat(Number(t.rating))}{'☆'.repeat(5 - Number(t.rating))}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {t.notes && <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.4 }}>{t.notes}</p>}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -2560,6 +2707,40 @@ export default function WineDetail({ params }) {
                             </tr>
                           </tbody>
                         </table>
+                      </div>
+                    </div>
+
+                    <div className="form-grid">
+                      <label>Finestra di Beva</label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <input
+                          type="number"
+                          min="1950"
+                          max="2100"
+                          placeholder="Da (es. 2026)"
+                          value={wine.drinkFrom || ''}
+                          onChange={e => setWine({ ...wine, drinkFrom: e.target.value })}
+                          style={{ width: '125px' }}
+                        />
+                        <span style={{ color: '#64748b', fontWeight: 600 }}>→</span>
+                        <input
+                          type="number"
+                          min="1950"
+                          max="2100"
+                          placeholder="Fino al (es. 2036)"
+                          value={wine.drinkTo || ''}
+                          onChange={e => setWine({ ...wine, drinkTo: e.target.value })}
+                          style={{ width: '135px' }}
+                        />
+                        {(() => {
+                          const mat = getMaturityInfo(wine.drinkFrom, wine.drinkTo);
+                          if (mat.status === 'none') return null;
+                          return (
+                            <span style={{ background: mat.bg, color: mat.color, padding: '4px 10px', borderRadius: '14px', fontSize: '0.82rem', fontWeight: 700 }}>
+                              {mat.dot} {mat.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
 

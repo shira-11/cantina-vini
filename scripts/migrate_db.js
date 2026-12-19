@@ -172,6 +172,44 @@ if (Database && fs.existsSync(dbPath)) {
       console.log('InventoryItem table status:', e.message);
     }
 
+    for (const stmt of [
+      'ALTER TABLE Wine ADD COLUMN drinkFrom INTEGER',
+      'ALTER TABLE Wine ADD COLUMN drinkTo INTEGER',
+      'ALTER TABLE Movement ADD COLUMN rating INTEGER',
+      'ALTER TABLE Movement ADD COLUMN tastingStatus TEXT'
+    ]) {
+      try { db.prepare(stmt).run(); } catch {}
+    }
+
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS CellarRack (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          locationId INTEGER NOT NULL,
+          rows INTEGER NOT NULL DEFAULT 5,
+          cols INTEGER NOT NULL DEFAULT 6,
+          capacityPerSlot INTEGER NOT NULL DEFAULT 3,
+          createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS RackSlotItem (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          rackId INTEGER NOT NULL,
+          row INTEGER NOT NULL,
+          col INTEGER NOT NULL,
+          wineId INTEGER NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1,
+          depthNote TEXT,
+          createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+    } catch (e) {
+      console.log('CellarRack/RackSlotItem table status:', e.message);
+    }
+
     try {
       const locationsToEnsure = [
         'Cantina Arezzo',

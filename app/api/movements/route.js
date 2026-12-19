@@ -27,6 +27,8 @@ export async function POST(request) {
         price: data.price ? parseFloat(data.price) : null,
         tempPrice: data.tempPrice ? parseFloat(data.tempPrice) : null,
         notes: data.notes || '',
+        rating: data.rating ? parseInt(data.rating, 10) : null,
+        tastingStatus: data.tastingStatus || null,
         user: data.user || currentUser || null
       }
     });

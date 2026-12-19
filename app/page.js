@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Wine, Search, Plus, Grape, MapPin, Loader2, Camera, FileText, List, FileSpreadsheet, History, ChevronDown, ChevronLeft, ChevronRight, X, Menu, Image as ImageIcon, User, LogOut, Shield, Settings, Mic, HelpCircle, CheckSquare, QrCode } from 'lucide-react';
+import { Wine, Search, Plus, Grape, MapPin, Loader2, Camera, FileText, List, FileSpreadsheet, History, ChevronDown, ChevronLeft, ChevronRight, X, Menu, Image as ImageIcon, User, LogOut, Shield, Settings, Mic, HelpCircle, CheckSquare, QrCode, Sparkles, Bell, BarChart3, LayoutGrid } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import * as XLSX from 'xlsx';
@@ -15,11 +15,14 @@ import HelpGuideModal from './components/HelpGuideModal';
 import GlobalMovementLog from './components/GlobalMovementLog';
 import QRCodeModal from '@/components/QRCodeModal';
 import QRScannerModal from '@/components/QRScannerModal';
+import SommelierModal from '@/components/SommelierModal';
+import { getMaturityInfo } from '@/lib/maturity';
 
 export default function Home() {
   const router = useRouter();
   const [wines, setWines] = useState([]);
   const [showQRScanner, setShowQRScanner] = useState(false);
+  const [showSommelier, setShowSommelier] = useState(false);
   const [qrWineModal, setQrWineModal] = useState(null);
   const [loading, setLoading] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -267,7 +270,7 @@ export default function Home() {
 
   const emptyFilters = {
     country: '', region: '', collocation: '', producerCellar: '', producer: '',
-    classification: '', category: '', location: '', availability: '', photo: '', bottleType: ''
+    classification: '', category: '', location: '', availability: '', maturity: '', photo: '', bottleType: ''
   };
 
   const [filters, setFilters] = useState(() => {
@@ -673,11 +676,17 @@ export default function Home() {
 
     if (canViewFilter('availability')) {
       if (filters.availability === 'available' && w.displayStock <= 0) return false;
+      if (filters.availability === 'low_stock' && (w.displayStock <= 0 || w.displayStock > 2)) return false;
       if (filters.availability === 'unavailable' && w.displayStock > 0) return false;
       if (filters.availability === 'was_in_stock') {
         if (w.displayStock > 0) return false;
         if (!w.movements || w.movements.length === 0) return false;
       }
+    }
+    if (filters.maturity) {
+      if (w.displayStock <= 0) return false;
+      const mat = getMaturityInfo(w.drinkFrom, w.drinkTo);
+      if (mat.status !== filters.maturity) return false;
     }
     if (canViewFilter('location') && filters.location && w.displayStock <= 0 && filters.availability !== 'unavailable' && filters.availability !== 'was_in_stock') return false;
 
@@ -1074,6 +1083,7 @@ export default function Home() {
                   category: '',
                   location: '',
                   availability: '',
+                  maturity: '',
                   photo: '',
                   bottleType: ''
                 });
@@ -1393,10 +1403,27 @@ export default function Home() {
               >
                 <option value="">Tutte</option>
                 <option value="available">Solo Disponibili</option>
+                <option value="low_stock">🔔 Ultime bottiglie (1–2)</option>
                 <option value="unavailable">Giacenze Non Disponibili</option>
               </select>
             </div>
           )}
+
+          <div className="filter-group">
+            <label style={filters.maturity ? { color: '#047857', fontWeight: 'bold' } : {}}>
+              {filters.maturity ? '🟢 ' : ''}Maturità / Beva
+            </label>
+            <select
+              value={filters.maturity || ''}
+              onChange={e => setFilters({ ...filters, maturity: e.target.value })}
+              style={filters.maturity ? { backgroundColor: '#ecfdf5', borderColor: '#10b981', color: '#047857', fontWeight: 'bold', boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)' } : {}}
+            >
+              <option value="">Tutte</option>
+              <option value="ready">🟢 Pronti ora</option>
+              <option value="soon">🔴 Da bere presto</option>
+              <option value="young">🟡 Giovani (aspettare)</option>
+            </select>
+          </div>
 
           {canViewFilter('photo') && (
             <div className="filter-group">
@@ -1447,6 +1474,7 @@ export default function Home() {
                   category: '',
                   location: '',
                   availability: '',
+                  maturity: '',
                   photo: '',
                   bottleType: ''
                 });
@@ -1543,6 +1571,7 @@ export default function Home() {
                   category: '',
                   location: '',
                   availability: '',
+                  maturity: '',
                   photo: '',
                   bottleType: ''
                 });
@@ -2004,8 +2033,35 @@ export default function Home() {
                     </div>
                   )}
 
+                  {/* Pulsante Sommelier IA: Cosa apro stasera? */}
+                  <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+                  <div
+                    className="toolbar-icon"
+                    onClick={() => setShowSommelier(true)}
+                    title="Sommelier IA — Cosa apro stasera?"
+                    style={{ background: '#f5f3ff', borderRadius: '8px', padding: '4px 6px' }}
+                  >
+                    <Sparkles size={22} color="#7c3aed" />
+                  </div>
+
+                  {/* Pulsante Mappa Visiva Scaffali & Buche 2D */}
+                  <div
+                    className="toolbar-icon"
+                    onClick={() => router.push('/racks')}
+                    title="Mappa Scaffali & Buche 2D"
+                  >
+                    <LayoutGrid size={22} color="#0d9488" />
+                  </div>
+
                   {currentUser?.role === 'admin' && (
                     <>
+                      <div
+                        className="toolbar-icon"
+                        onClick={() => router.push('/admin/stats')}
+                        title="Statistiche & Valore Cantina (Admin)"
+                      >
+                        <BarChart3 size={24} color="#7c3aed" />
+                      </div>
                       <div
                         className="toolbar-icon"
                         onClick={() => router.push('/admin/users')}
@@ -2016,7 +2072,7 @@ export default function Home() {
                       <div
                         className="toolbar-icon"
                         onClick={() => router.push('/admin/settings')}
-                        title="Impostazioni Visitatore"
+                        title="Impostazioni, Import/Export Excel e Backup"
                       >
                         <Settings size={24} color="#0284c7" />
                       </div>
@@ -2168,6 +2224,25 @@ export default function Home() {
                             {group.name}
                           </span>
                           {group.wines.length > 1 && <span style={{ fontSize: '0.8rem', color: '#94a3b8', userSelect: 'none' }}>({group.wines.length})</span>}
+                          {group.displayStock > 0 && group.displayStock <= 2 && (
+                            <span
+                              title={group.displayStock === 1 ? '⚠️ Ultima bottiglia rimasta!' : '🔔 Ultime 2 bottiglie rimaste!'}
+                              style={{ display: 'inline-flex', alignItems: 'center', color: group.displayStock === 1 ? '#dc2626' : '#d97706', flexShrink: 0 }}
+                            >
+                              <Bell size={14} fill={group.displayStock === 1 ? '#fee2e2' : '#fef3c7'} />
+                            </span>
+                          )}
+                          {group.displayStock > 0 && (() => {
+                            const avail = group.wines.filter(w => w.displayStock > 0);
+                            const infos = avail.map(w => getMaturityInfo(w.drinkFrom, w.drinkTo)).filter(i => i.status !== 'none');
+                            if (infos.length === 0) return null;
+                            const chosen = infos.find(i => i.status === 'soon') || infos.find(i => i.status === 'ready') || infos[0];
+                            return (
+                              <span title={chosen.label} style={{ fontSize: '0.8rem', flexShrink: 0, cursor: 'help' }}>
+                                {chosen.dot}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()} onMouseEnter={(e) => e.stopPropagation()}>
@@ -2201,8 +2276,17 @@ export default function Home() {
                       >
                         <td></td>
                         <td style={{ paddingLeft: '2.5rem', fontSize: '0.9rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <span>
-                            ↳ {wine.name} {wine.vintage ? `- ${wine.vintage}` : ''}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <span>↳ {wine.name} {wine.vintage ? `- ${wine.vintage}` : ''}</span>
+                            {wine.displayStock > 0 && wine.displayStock <= 2 && (
+                              <span title={wine.displayStock === 1 ? '⚠️ Ultima bottiglia rimasta!' : '🔔 Ultime 2 bottiglie rimaste!'} style={{ display: 'inline-flex', color: wine.displayStock === 1 ? '#dc2626' : '#d97706' }}>
+                                <Bell size={13} fill={wine.displayStock === 1 ? '#fee2e2' : '#fef3c7'} />
+                              </span>
+                            )}
+                            {wine.displayStock > 0 && (() => {
+                              const mat = getMaturityInfo(wine.drinkFrom, wine.drinkTo);
+                              return mat.status !== 'none' ? <span title={mat.label} style={{ fontSize: '0.78rem' }}>{mat.dot}</span> : null;
+                            })()}
                           </span>
                         </td>
                         <td style={{ fontSize: '0.9rem', whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()} onMouseEnter={(e) => e.stopPropagation()}><StockCell winesArray={[wine]} displayStock={wine.displayStock} filters={filters} setHoveredPhoto={setHoveredPhoto} /></td>
@@ -2268,6 +2352,13 @@ export default function Home() {
       )}
 
 
+
+      <SommelierModal
+        isOpen={showSommelier}
+        onClose={() => setShowSommelier(false)}
+        locations={availableLocations}
+        defaultLocation={filters.location || ''}
+      />
 
       {/* Custom Confirm Dialog */}
       {confirmDialog && (

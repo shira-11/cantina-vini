@@ -81,6 +81,8 @@ export async function PUT(request, { params }) {
           price: body.price ? parseFloat(body.price) : null,
           tempPrice: body.tempPrice ? parseFloat(body.tempPrice) : null,
           notes: body.notes ?? oldMovement.notes,
+          rating: body.rating !== undefined ? (body.rating ? parseInt(body.rating, 10) : null) : oldMovement.rating,
+          tastingStatus: body.tastingStatus !== undefined ? (body.tastingStatus || null) : oldMovement.tastingStatus,
           location: body.locationId ? { connect: { id: parseInt(body.locationId) } } : undefined
         }
       });
