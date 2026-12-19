@@ -2025,9 +2025,9 @@ export default function Home() {
                       <User size={16} /> Accedi (Login)
                     </button>
                   ) : (
-                    <div className="user-profile-btn" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#f1f5f9', padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-                      <User size={18} color="#64748b" />
-                      <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#1e293b' }}>
+                    <div className="user-profile-btn" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', padding: '0.3rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+                      <User size={16} color="#64748b" />
+                      <span style={{ fontSize: '0.85rem', fontWeight: '600', color: '#1e293b' }}>
                         {currentUser.username}
                       </span>
                     </div>
@@ -2091,27 +2091,32 @@ export default function Home() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexShrink: 0 }}>
-            <div style={{ color: '#334155', fontSize: '13px', textAlign: 'right', lineHeight: '1.3', whiteSpace: 'nowrap', background: '#f8fafc', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+            <div style={{ color: '#334155', fontSize: '12px', textAlign: 'right', lineHeight: '1.25', whiteSpace: 'nowrap', background: '#f8fafc', padding: '0.3rem 0.55rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
               <div>Etichette Trovate: <strong style={{ color: '#0284c7' }}>{groupedWinesArray.length}</strong></div>
               <div>Selezionate: <strong style={{ color: selectedGroups.length > 0 ? '#16a34a' : '#64748b' }}>{selectedGroups.length}</strong></div>
             </div>
 
             <button
               className="btn"
-              style={{ padding: '0.5rem', background: '#e0f2fe', color: 'var(--primary-color)', border: '1px solid #bae6fd', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ padding: '0.4rem', background: '#e0f2fe', color: 'var(--primary-color)', border: '1px solid #bae6fd', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
               onClick={() => setShowHelp(true)}
               title="Guida all'uso"
             >
-              <HelpCircle size={22} strokeWidth={2.5} />
+              <HelpCircle size={20} strokeWidth={2.5} />
             </button>
 
             {currentUser?.role !== 'viewer' && (
-              <button className="btn btn-primary" onClick={() => {
-                sessionStorage.setItem('homeScrollPos', window.scrollY.toString());
-                router.push('/wine/new');
-              }}>
-                <Plus size={18} /> Nuovo Vino
+              <button
+                className="btn btn-primary"
+                style={{ padding: '0.5rem 0.85rem', whiteSpace: 'nowrap', flexShrink: 0 }}
+                onClick={() => {
+                  sessionStorage.setItem('homeScrollPos', window.scrollY.toString());
+                  router.push('/wine/new');
+                }}
+                title="Inserisci un nuovo vino"
+              >
+                <Plus size={18} /> Nuovo
               </button>
             )}
           </div>
