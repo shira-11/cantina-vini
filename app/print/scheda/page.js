@@ -150,10 +150,10 @@ export default function PrintScheda() {
               setSections([{ title: null, subtitle: null, groups: parsed }]);
             }
 
-            // Usiamo TUTTE le location, indipendentemente dalla giacenza, come richiesto
+            // Le cantine partono tutte spente così la tabella resta ben dentro il foglio A4; l'utente accende solo quelle che servono
             const locNames = allLocs.map(l => l.name).sort();
             setLocations(locNames);
-            setSelectedLocations(locNames);
+            setSelectedLocations([]);
           })
           .catch(err => {
             console.error("Errore nel caricamento dati stampa:", err);
@@ -816,6 +816,22 @@ export default function PrintScheda() {
 
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 'bold', color: 'white', fontSize: '13px' }}>Seleziona Cantine:</span>
+            <button
+              onClick={() => setSelectedLocations(selectedLocations.length === locations.length ? [] : [...locations])}
+              style={{
+                padding: '4px 10px',
+                borderRadius: '20px',
+                fontSize: '11px',
+                border: '1px solid #94a3b8',
+                background: '#334155',
+                color: 'white',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+              title="Accendi o spegni tutte le cantine"
+            >
+              {selectedLocations.length === locations.length ? 'Spegni Tutte' : 'Accendi Tutte'}
+            </button>
           {locations.map(loc => {
             const isSelected = selectedLocations.includes(loc);
             return (
@@ -853,8 +869,9 @@ export default function PrintScheda() {
 
       <div id="pdf-content">
         {(() => {
+          const calcLocs = selectedLocations.length > 0 ? selectedLocations : locations;
           const getWineSelectedDisp = (w) =>
-            selectedLocations.reduce((sum, loc) => sum + (calculateLocationStats(w, loc).disp || 0), 0);
+            calcLocs.reduce((sum, loc) => sum + (calculateLocationStats(w, loc).disp || 0), 0);
 
           const filteredSections = sections
             .map((sec) => {

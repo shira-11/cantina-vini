@@ -60,7 +60,7 @@ export default function PrintGiacenzeDettaglio() {
           setWines(filtered);
           const locNames = allLocs.map(l => l.name);
           setLocations(locNames);
-          setSelectedLocations(locNames);
+          setSelectedLocations([]);
           setLoading(false);
         })
         .catch(err => {
@@ -426,6 +426,22 @@ export default function PrintGiacenzeDettaglio() {
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 'bold', color: 'white', fontSize: '13px' }}>Seleziona Cantine:</span>
+          <button
+            onClick={() => setSelectedLocations(selectedLocations.length === locations.length ? [] : [...locations])}
+            style={{
+              padding: '4px 10px',
+              borderRadius: '20px',
+              fontSize: '11px',
+              border: '1px solid #94a3b8',
+              background: '#334155',
+              color: 'white',
+              cursor: 'pointer',
+              fontWeight: 'bold'
+            }}
+            title="Accendi o spegni tutte le cantine"
+          >
+            {selectedLocations.length === locations.length ? 'Spegni Tutte' : 'Accendi Tutte'}
+          </button>
           {locations.map(loc => {
             const isSelected = selectedLocations.includes(loc);
             return (
@@ -478,7 +494,8 @@ export default function PrintGiacenzeDettaglio() {
             }
           }
 
-          // Compute stock per selected locations BEFORE pagination so empty/0-stock rows are cleanly excluded
+          // Compute stock per selected locations BEFORE pagination (if no cellar is toggled on, calculate global totals across all cellars)
+          const calcLocations = locationsToRender.length > 0 ? locationsToRender : locations;
           const computedRows = wines.map((w) => {
             let globalIngresso = 0;
             let globalUscita = 0;
@@ -493,15 +510,15 @@ export default function PrintGiacenzeDettaglio() {
                 const isIngresso = m.movementType === 'Ingresso';
                 const isUscita = m.movementType === 'Uscita';
 
-                if (m.location && m.location.name && locationsToRender.includes(m.location.name)) {
+                if (m.location && m.location.name && calcLocations.includes(m.location.name)) {
                   const lName = m.location.name;
                   if (isIngresso) {
                     globalIngresso += qty;
-                    locStats[lName].ingresso += qty;
+                    if (locStats[lName]) locStats[lName].ingresso += qty;
                   }
                   if (isUscita) {
                     globalUscita += qty;
-                    locStats[lName].uscita += qty;
+                    if (locStats[lName]) locStats[lName].uscita += qty;
                   }
                 }
               });
