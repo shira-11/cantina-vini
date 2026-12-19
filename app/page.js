@@ -1834,8 +1834,9 @@ export default function Home() {
                           if (targetGroups.length === 0) { alert('Nessun vino selezionato/filtrato.'); return; }
                           sessionStorage.setItem('printWineNames', JSON.stringify(targetGroups.map(g => g.name)));
                           setShowPdfMenu(true);
-                        }} title="Stampa Elenco Giacenze Dettagliato (PDF)">
+                        }} title="Stampa Elenco Giacenze Dettagliato (PDF — apri menu)" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
                           <FileText size={24} color="#f43f5e" />
+                          <ChevronDown size={14} color="#f43f5e" strokeWidth={2.5} style={{ transform: showPdfMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
                         </div>
                         {showPdfMenu && (
                           <div style={{
