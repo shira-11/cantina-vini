@@ -1038,7 +1038,9 @@ export default function Home() {
           enableSearchAutocomplete={enableSearchAutocomplete}
           onOpenQRScanner={() => setShowQRScanner(true)}
           onOpenSommelier={() => setShowSommelier(true)}
+          onOpenHelp={() => setShowHelp(true)}
         />
+        {showHelp && <HelpGuideModal onClose={() => setShowHelp(false)} />}
         <SommelierModal
           isOpen={showSommelier}
           onClose={() => setShowSommelier(false)}

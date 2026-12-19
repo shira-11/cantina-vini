@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Wine, Search, Monitor, Filter, X, Loader2, Plus, Settings, Shield, History, LogOut, Mic, CheckSquare, QrCode, Bell, Sparkles, LayoutGrid, BarChart3 } from 'lucide-react';
+import { Wine, Search, Monitor, Filter, X, Loader2, Plus, Settings, Shield, History, LogOut, Mic, CheckSquare, QrCode, Bell, Sparkles, LayoutGrid, BarChart3, HelpCircle } from 'lucide-react';
 import { getCountryFlag, getBadgeClass, getCollocationIcon, getStockBreakdown, correctSpokenWineTranscript, getWineSearchSuggestions } from '../utils/wineHelpers';
 import { getMaturityInfo } from '@/lib/maturity';
 import { StockCell } from './StockCell';
@@ -30,7 +30,8 @@ export const MobileCatalog = ({
   enableSearchAutocomplete = true,
   onOpenQRScanner,
   onOpenQRModal,
-  onOpenSommelier
+  onOpenSommelier,
+  onOpenHelp
 }) => {
   const router = useRouter();
   const [showFilters, setShowFilters] = useState(false);
@@ -238,6 +239,15 @@ export const MobileCatalog = ({
               <span style={{ fontSize: '0.85rem', fontWeight: '600', color: '#475569', backgroundColor: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
                 {currentUser.username}
               </span>
+            )}
+            {onOpenHelp && (
+              <button
+                onClick={onOpenHelp}
+                style={{ background: '#e0f2fe', border: '1px solid #7dd3fc', color: '#0284c7', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer', padding: '0.28rem 0.45rem' }}
+                title="Manuale e Guida all'Uso"
+              >
+                <HelpCircle size={18} />
+              </button>
             )}
             {onOpenSommelier && (
               <button
