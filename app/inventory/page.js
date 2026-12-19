@@ -772,7 +772,7 @@ export default function InventoryPage() {
                   </button>
 
                   <button
-                    onClick={() => window.open(`/print/inventario?sessionId=${activeSession.id}`, '_blank')}
+                    onClick={() => router.push(`/print/inventario?sessionId=${activeSession.id}`)}
                     style={{
                       padding: '8px 14px',
                       backgroundColor: '#ffffff',

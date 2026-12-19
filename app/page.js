@@ -1789,10 +1789,7 @@ export default function Home() {
                         sessionStorage.setItem('printWineNames', JSON.stringify(namesToPrint));
                         sessionStorage.setItem('printGroupBy', 'filtri_attivi');
 
-                        const newWin = window.open('/print/scheda', '_blank');
-                        if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                          window.location.href = '/print/scheda';
-                        }
+                        router.push('/print/scheda');
                       } catch (err) {
                         alert("Errore nell'apertura della stampa: " + err.message);
                       }
@@ -1809,10 +1806,7 @@ export default function Home() {
                         const targetGroups = selectedGroups.length > 0 ? groupedWinesArray.filter(g => selectedGroups.includes(g.name)) : groupedWinesArray;
                         if (targetGroups.length === 0) { alert('Nessun vino selezionato/filtrato.'); return; }
                         sessionStorage.setItem('printWineNames', JSON.stringify(targetGroups.map(g => g.name)));
-                        const newWin = window.open('/print/elenco-nazioni', '_blank');
-                        if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                          window.location.href = '/print/elenco-nazioni';
-                        }
+                        router.push('/print/elenco-nazioni');
                       }} title="Elenco giacenze vini per paese">
                         <List size={24} color="#475569" />
                       </div>
@@ -1872,10 +1866,7 @@ export default function Home() {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setShowPdfMenu(false);
-                                  const newWin = window.open(`/print/giacenze-dettaglio?sort=${opt.sort}`, '_blank');
-                                  if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                                    window.location.href = `/print/giacenze-dettaglio?sort=${opt.sort}`;
-                                  }
+                                  router.push(`/print/giacenze-dettaglio?sort=${opt.sort}`);
                                 }}
                               >
                                 {opt.label}

@@ -1430,10 +1430,7 @@ export default function WineDetail({ params }) {
                       onClick={() => {
                         try {
                           sessionStorage.setItem('printWineNames', JSON.stringify([wine.name]));
-                          const newWin = window.open('/print/scheda', '_blank');
-                          if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                            window.location.href = '/print/scheda';
-                          }
+                          router.push('/print/scheda');
                         } catch (err) {
                           customAlert("Errore nell'apertura della stampa: " + err.message);
                         }
