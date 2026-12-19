@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Wine, Search, Monitor, Filter, X, Loader2, Plus, Settings, Shield, History, LogOut, Mic, CheckSquare, QrCode } from 'lucide-react';
+import { Wine, Search, Monitor, Filter, X, Loader2, Plus, Settings, Shield, History, LogOut, Mic, CheckSquare, QrCode, Bell, Sparkles, LayoutGrid, BarChart3 } from 'lucide-react';
 import { getCountryFlag, getBadgeClass, getCollocationIcon, getStockBreakdown, correctSpokenWineTranscript, getWineSearchSuggestions } from '../utils/wineHelpers';
+import { getMaturityInfo } from '@/lib/maturity';
 import { StockCell } from './StockCell';
 
 export const MobileCatalog = ({
@@ -28,7 +29,8 @@ export const MobileCatalog = ({
   setIsGlobalLogOpen,
   enableSearchAutocomplete = true,
   onOpenQRScanner,
-  onOpenQRModal
+  onOpenQRModal,
+  onOpenSommelier
 }) => {
   const router = useRouter();
   const [showFilters, setShowFilters] = useState(false);
@@ -218,6 +220,9 @@ export const MobileCatalog = ({
                   classification: '',
                   category: '',
                   location: '',
+                  availability: '',
+                  maturity: '',
+                  photo: '',
                   bottleType: ''
                 });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -233,6 +238,24 @@ export const MobileCatalog = ({
               <span style={{ fontSize: '0.85rem', fontWeight: '600', color: '#475569', backgroundColor: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
                 {currentUser.username}
               </span>
+            )}
+            {onOpenSommelier && (
+              <button
+                onClick={onOpenSommelier}
+                style={{ background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#7c3aed', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer', padding: '0.28rem 0.45rem' }}
+                title="Cosa apro stasera? (Sommelier IA)"
+              >
+                <Sparkles size={18} />
+              </button>
+            )}
+            {currentUser?.role !== 'viewer' && (
+              <button
+                onClick={() => router.push('/racks')}
+                style={{ background: 'none', border: 'none', color: '#059669', display: 'flex', alignItems: 'center', cursor: 'pointer', padding: '0.25rem' }}
+                title="Mappa Scaffali 2D"
+              >
+                <LayoutGrid size={21} />
+              </button>
             )}
             {currentUser?.role !== 'viewer' && (
               <button
@@ -263,6 +286,14 @@ export const MobileCatalog = ({
             )}
             {currentUser?.role === 'admin' && (
               <>
+                <button
+                  onClick={() => router.push('/admin/stats')}
+                  style={{ background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#4f46e5', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer', padding: '0.25rem 0.5rem' }}
+                  title="Statistiche & Valore Cantina"
+                >
+                  <BarChart3 size={17} />
+                  <span style={{ fontSize: '0.8rem', fontWeight: '600' }}>Stats</span>
+                </button>
                 <button
                   onClick={() => router.push('/admin/users')}
                   style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', color: 'var(--primary-color)', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer', padding: '0.25rem 0.5rem' }}
@@ -516,9 +547,51 @@ export const MobileCatalog = ({
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {wine.name}
-                  </h3>
+                  {(() => {
+                    const stock = wine.displayStock ?? wine.totalStock ?? 0;
+                    const maturity = stock > 0 ? getMaturityInfo(wine.drinkFrom, wine.drinkTo) : null;
+                    return (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem' }}>
+                          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, minWidth: 0 }}>
+                            {wine.name}
+                          </h3>
+                          {stock > 0 && stock <= 2 && (
+                            <span
+                              title={stock === 1 ? '⚠️ Ultima bottiglia rimasta!' : '🔔 Ultime 2 bottiglie rimaste!'}
+                              style={{ display: 'inline-flex', alignItems: 'center', color: stock === 1 ? '#dc2626' : '#d97706', flexShrink: 0 }}
+                            >
+                              <Bell size={15} fill={stock === 1 ? '#fee2e2' : '#fef3c7'} />
+                            </span>
+                          )}
+                          {maturity && maturity.status !== 'none' && (
+                            <span title={maturity.label} style={{ fontSize: '0.9rem', flexShrink: 0, lineHeight: 1 }}>
+                              {maturity.dot}
+                            </span>
+                          )}
+                        </div>
+                        {maturity && maturity.status !== 'none' && (
+                          <div style={{ marginBottom: '0.35rem' }}>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                color: maturity.color,
+                                backgroundColor: maturity.bg,
+                                padding: '0.12rem 0.5rem',
+                                borderRadius: '999px'
+                              }}
+                            >
+                              {maturity.dot} {maturity.shortLabel}
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                   <div style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <span>{getCountryFlag(wine.country)} {wine.country || ''}</span>
                     {wine.category && <span className={getBadgeClass(wine.category)} style={{ transform: 'scale(0.8)', transformOrigin: 'left center' }}>{wine.category}</span>}
@@ -770,6 +843,7 @@ export const MobileCatalog = ({
                     {[
                       { value: '', label: 'Tutte' },
                       { value: 'available', label: 'Solo Disponibili' },
+                      { value: 'low_stock', label: '🔔 Ultime bottiglie (1–2)' },
                       { value: 'unavailable', label: 'Giacenze Non Disponibili' }
                     ].map(opt => {
                       const isSelected = (filters.availability || '') === opt.value;
@@ -797,6 +871,42 @@ export const MobileCatalog = ({
                   </div>
                 </div>
               )}
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.9rem', fontWeight: 'bold', color: filters.maturity ? '#047857' : '#334155' }}>
+                  {filters.maturity ? '🟢 ' : '🚦 '}Maturità / Beva
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {[
+                    { value: '', label: 'Tutte' },
+                    { value: 'ready', label: '🟢 Pronti ora' },
+                    { value: 'soon', label: '🔴 Da bere presto' },
+                    { value: 'young', label: '🟡 Giovani' }
+                  ].map(opt => {
+                    const isSelected = (filters.maturity || '') === opt.value;
+                    return (
+                      <button
+                        key={opt.value || 'all'}
+                        type="button"
+                        onClick={() => setFilters({ ...filters, maturity: opt.value })}
+                        style={{
+                          padding: '0.45rem 0.85rem',
+                          borderRadius: '20px',
+                          border: isSelected && opt.value ? '2px solid #10b981' : (isSelected ? '2px solid #6366f1' : '1px solid #cbd5e1'),
+                          backgroundColor: isSelected && opt.value ? '#ecfdf5' : (isSelected ? '#eeeffe' : '#f8fafc'),
+                          color: isSelected && opt.value ? '#047857' : (isSelected ? '#4338ca' : '#475569'),
+                          fontWeight: isSelected ? 'bold' : 'normal',
+                          fontSize: '0.85rem',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {canViewFilter('producerCellar') && (
                 <div>
@@ -934,7 +1044,7 @@ export const MobileCatalog = ({
               <div style={{ marginTop: '1rem' }}>
                 <button
                   onClick={() => {
-                    setFilters({ country: '', region: '', collocation: '', producerCellar: '', producer: '', classification: '', category: '', location: '', availability: '', photo: '', bottleType: '' });
+                    setFilters({ country: '', region: '', collocation: '', producerCellar: '', producer: '', classification: '', category: '', location: '', availability: '', maturity: '', photo: '', bottleType: '' });
                     setSearch('');
                   }}
                   style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', fontSize: '1rem', marginBottom: '0.5rem', cursor: 'pointer' }}

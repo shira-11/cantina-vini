@@ -1037,6 +1037,13 @@ export default function Home() {
           winesArray={groupedWinesArray}
           enableSearchAutocomplete={enableSearchAutocomplete}
           onOpenQRScanner={() => setShowQRScanner(true)}
+          onOpenSommelier={() => setShowSommelier(true)}
+        />
+        <SommelierModal
+          isOpen={showSommelier}
+          onClose={() => setShowSommelier(false)}
+          locations={availableLocations}
+          defaultLocation={filters.location || ''}
         />
         <GlobalMovementLog isOpen={isGlobalLogOpen} onClose={() => setIsGlobalLogOpen(false)} />
         {showQRScanner && (
